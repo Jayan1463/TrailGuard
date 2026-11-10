@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "TRAILGUARD",
+    "slug": "trailguard-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#064e3b",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.trailguard.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "TRAILGUARD requires location access to display your current position on the trekking trail network and compute distance to trails."
+      }
+    },
+    "android": {
+      "package": "com.trailguard.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "INTERNET"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TRAILGUARD requires location access to display your current position on the trekking trail network."
+        }
+      ],
+      "expo-asset",
+      "expo-font",
+      "expo-status-bar"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "TRAILGUARD",
+    "slug": "trailguard-android",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#052e16",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.trailguard.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "TRAILGUARD requires location access to display your real current position on the map and calculate live navigation routes."
+      }
+    },
+    "android": {
+      "package": "com.trailguard.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "INTERNET"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#052e16",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TRAILGUARD requires location access to display your real current position on the map and calculate live navigation routes."
+        }
+      ],
+      "expo-font",
+      "expo-asset"
+    ]
+  }
+}
