@@ -106,7 +106,8 @@ export function reconstructRoute(
   }
 
   const totalDistanceKm = Number((totalDistanceMeters / 1000).toFixed(2));
-  const estimatedDurationMinutes = Math.round((totalDistanceKm / walkingSpeedKmH) * 60);
+  const safeWalkingSpeedKmH = walkingSpeedKmH > 0 ? walkingSpeedKmH : 4.0;
+  const estimatedDurationMinutes = Math.max(1, Math.round((totalDistanceMeters / 1000 / safeWalkingSpeedKmH) * 60));
 
   return {
     success: true,
@@ -120,7 +121,7 @@ export function reconstructRoute(
     totalDistanceMeters,
     totalDistanceKm,
     estimatedDurationMinutes,
-    walkingSpeedKmH,
+    walkingSpeedKmH: safeWalkingSpeedKmH,
     routeCoordinates: continuousCoords,
     statistics: {
       executionTimeMs,

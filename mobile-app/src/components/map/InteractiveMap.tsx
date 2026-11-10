@@ -9,6 +9,7 @@ import MapView, {
 } from 'react-native-maps';
 import { shadows, ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../theme/ThemeContext';
+import { haversineDistanceMeters } from '../../services/gis/haversine';
 import {
   TrailNode,
   TrailSegment,
@@ -52,6 +53,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     latitudeDelta: 0.08,
     longitudeDelta: 0.08,
   };
+  const firstRouteCoordinate = routeResult?.routeCoordinates[0];
+  const lastRouteCoordinate = routeResult?.routeCoordinates[routeResult.routeCoordinates.length - 1];
+  const sourceTrailPoint = routeResult?.sourceSnap?.snappedPoint ?? (firstRouteCoordinate ? { latitude: firstRouteCoordinate[0], longitude: firstRouteCoordinate[1] } : undefined);
+  const destinationTrailPoint = routeResult?.destinationSnap?.snappedPoint ?? (lastRouteCoordinate ? { latitude: lastRouteCoordinate[0], longitude: lastRouteCoordinate[1] } : undefined);
+  const sourceAccessDistance = sourcePoint && sourceTrailPoint
+    ? haversineDistanceMeters(sourcePoint.latitude, sourcePoint.longitude, sourceTrailPoint.latitude, sourceTrailPoint.longitude)
+    : 0;
+  const destinationAccessDistance = destinationPoint && destinationTrailPoint
+    ? haversineDistanceMeters(destinationPoint.latitude, destinationPoint.longitude, destinationTrailPoint.latitude, destinationTrailPoint.longitude)
+    : 0;
 
   return (
     <View style={styles.container}>
@@ -135,6 +146,37 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               strokeWidth={5}
               zIndex={11}
             />
+          </>
+        )}
+
+        {/* Selected points can be off the trail. Dashed access lines make the
+            snap explicit instead of visually pretending the trail reaches the pin. */}
+        {sourceTrailPoint && sourceAccessDistance > 2 && sourcePoint && (
+          <>
+            <Polyline
+              coordinates={[sourcePoint, sourceTrailPoint]}
+              strokeColor={colors.forest600}
+              strokeWidth={3}
+              lineDashPattern={[5, 5]}
+              zIndex={12}
+            />
+            <Marker coordinate={sourceTrailPoint} anchor={{ x: 0.5, y: 0.5 }} zIndex={20}>
+              <View style={[styles.snapDot, { borderColor: colors.forest600 }]} />
+            </Marker>
+          </>
+        )}
+        {destinationTrailPoint && destinationAccessDistance > 2 && destinationPoint && (
+          <>
+            <Polyline
+              coordinates={[destinationTrailPoint, destinationPoint]}
+              strokeColor={colors.dangerRed}
+              strokeWidth={3}
+              lineDashPattern={[5, 5]}
+              zIndex={12}
+            />
+            <Marker coordinate={destinationTrailPoint} anchor={{ x: 0.5, y: 0.5 }} zIndex={20}>
+              <View style={[styles.snapDot, { borderColor: colors.dangerRed }]} />
+            </Marker>
           </>
         )}
 
@@ -257,6 +299,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   map: {
     width: '100%',
     height: '100%',
+  },
+  snapDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 4,
+    backgroundColor: '#ffffff',
   },
   nodeDot: {
     width: 15,

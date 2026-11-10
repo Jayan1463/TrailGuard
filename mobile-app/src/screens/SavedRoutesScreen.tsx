@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, FlatList, Share, StyleSheet, Text, TouchableO
 import { Bookmark, CalendarDays, ChevronRight, Clock3, MapPinned, MoreHorizontal, Route, Share2, Trash2 } from 'lucide-react-native';
 import { Header } from '../components/common/Header';
 import { clearAllSavedRoutes, deleteSavedRoute, getSavedRoutes } from '../services/storage/savedRoutesStorage';
-import { RouteResult, SavedRoute } from '../types/trail';
+import { RouteResult, SavedRoute, TrailNode } from '../types/trail';
 import { SAMPLE_TRAIL_NETWORK } from '../data/sampleTrailData';
 import { generateGeoJSON, generateGPX } from '../services/export/routeExport';
 import { radii, shadows, ThemeColors } from '../theme/colors';
@@ -26,13 +26,30 @@ export const SavedRoutesScreen: React.FC<Props> = ({ onLoadRouteToMap }) => {
 
   const reconstruct = (saved: SavedRoute): RouteResult => {
     const nodeMap = new Map(SAMPLE_TRAIL_NETWORK.nodes.map((node) => [node.id, node]));
+    const firstCoordinate = saved.routeCoordinates[0] ?? [saved.sourceCoordinates?.latitude ?? 0, saved.sourceCoordinates?.longitude ?? 0];
+    const lastCoordinate = saved.routeCoordinates[saved.routeCoordinates.length - 1] ?? [saved.destinationCoordinates?.latitude ?? 0, saved.destinationCoordinates?.longitude ?? 0];
+    const startNode: TrailNode = nodeMap.get(saved.startNodeId) ?? {
+      id: saved.startNodeId,
+      name: saved.startNodeName,
+      lat: saved.sourceCoordinates?.latitude ?? firstCoordinate[0],
+      lng: saved.sourceCoordinates?.longitude ?? firstCoordinate[1],
+      type: 'trailhead',
+    };
+    const destinationNode: TrailNode = nodeMap.get(saved.destinationNodeId) ?? {
+      id: saved.destinationNodeId,
+      name: saved.destinationNodeName,
+      lat: saved.destinationCoordinates?.latitude ?? lastCoordinate[0],
+      lng: saved.destinationCoordinates?.longitude ?? lastCoordinate[1],
+      type: 'destination',
+    };
+    const intermediateNodes = saved.pathNodeIds.slice(1, -1).map((id) => nodeMap.get(id)).filter((node): node is TrailNode => Boolean(node));
     return {
       success: true,
       status: 'success',
       message: `Loaded saved route: ${saved.name}`,
       algorithm: saved.algorithm,
       pathNodeIds: saved.pathNodeIds,
-      pathNodes: saved.pathNodeIds.map((id) => nodeMap.get(id)!).filter(Boolean),
+      pathNodes: [startNode, ...intermediateNodes, destinationNode],
       pathSegments: [],
       steps: [],
       totalDistanceMeters: saved.totalDistanceMeters,

@@ -74,9 +74,8 @@ export function findRouteAStar(
     };
   }
 
-  const openSet = new PriorityQueue<string>();
+  const openSet = new PriorityQueue<{ nodeId: string; gScore: number }>();
   const gScore = new Map<string, number>();
-  const fScore = new Map<string, number>();
   const cameFrom = new Map<string, PredecessorInfo>();
   const closedSet = new Set<string>();
 
@@ -87,14 +86,18 @@ export function findRouteAStar(
     startNode.lng,
     destNode.lat,
     destNode.lng
-  );
-  fScore.set(startNodeId, initialH);
-  openSet.enqueue(startNodeId, initialH);
+  ) * graph.getHeuristicScale();
+  openSet.enqueue({ nodeId: startNodeId, gScore: 0 }, initialH);
 
   let nodesEvaluated = 0;
 
   while (!openSet.isEmpty()) {
-    const currentId = openSet.dequeue()!;
+    const queued = openSet.dequeueItem()!.element;
+    const currentId = queued.nodeId;
+
+    // The heap may contain an older entry after a better route to this node was
+    // discovered. Ignoring it avoids duplicate expansion and incorrect metrics.
+    if (queued.gScore !== gScore.get(currentId) || closedSet.has(currentId)) continue;
     nodesEvaluated++;
 
     if (currentId === destinationNodeId) {
@@ -112,7 +115,6 @@ export function findRouteAStar(
       );
     }
 
-    if (closedSet.has(currentId)) continue;
     closedSet.add(currentId);
 
     const currentG = gScore.get(currentId) ?? Infinity;
@@ -138,11 +140,9 @@ export function findRouteAStar(
           neighborNode.lng,
           destNode.lat,
           destNode.lng
-        );
+        ) * graph.getHeuristicScale();
         const totalF = tentativeG + hScore;
-        fScore.set(neighborId, totalF);
-
-        openSet.enqueue(neighborId, totalF);
+        openSet.enqueue({ nodeId: neighborId, gScore: tentativeG }, totalF);
       }
     }
   }

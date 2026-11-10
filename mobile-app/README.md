@@ -1,221 +1,478 @@
-# 📱 TRAILGUARD Mobile — Android Application
+# TrailGuard Mobile
 
-> **TRAILGUARD: An Intelligent Offline-Capable Trekking Safety and Route Intelligence System**  
-> **Module 1 Mobile Edition:** Native Android application for shortest suitable trekking path planning, real-time GPS positioning, arbitrary map coordinate selection, and offline-capable route intelligence.
+TrailGuard is an Expo and React Native trekking-route demonstration app for iOS and Android. It plans the minimum-cost route through a bundled trail graph, compares A* with Dijkstra, displays the exact trail geometry on a native map, saves routes locally, and exports GeoJSON or GPX.
 
----
+The current application uses Expo SDK 58, React Native 0.88, React 19, and TypeScript 6.
 
-## 🌟 Overview & Mobile Architecture
+> Safety notice: the Silverpine Alpine Reserve dataset is synthetic. It exists to demonstrate graph routing, snapping, restrictions, persistence, and map rendering. It is not verified navigation data and must not be used for real wilderness travel.
 
-The **TRAILGUARD Mobile** application is a genuine native Android application built using **React Native with Expo (SDK 52)** and **TypeScript**. It preserves the formal visual design, typography, color palette, and safety algorithms of the original TRAILGUARD web system while delivering a mobile-first interface optimized for field use.
+## What the app includes
 
-### Key Capabilities
-1. **Device GPS Location (Highest Priority):**
-   - Requests Android foreground location permissions (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`) with transparent explanations.
-   - Centers the map on the device's real GPS position.
-   - Shows a pulsating location pin.
-   - Allows using current GPS position as the route's Start or Destination with a single tap.
-   - Fully resilient: if location permission is denied, manual map navigation remains completely operational.
-2. **Arbitrary Map Selection (Source & Destination):**
-   - Removes predefined node restrictions: users can tap **anywhere on the interactive map** to set or move the Source (Pin A) or Destination (Pin B).
-   - Markers are draggable across terrain.
-   - Includes quick swap and reset controls.
-3. **Intelligent Trail Snapping & Boundary Safety:**
-   - Evaluates tapped coordinates against the trail network.
-   - Snaps to the nearest trail access point within a safety threshold (1.0 km) and provides clear distance feedback.
-   - Prevents drawing straight lines across unknown terrain. If an arbitrary point is outside the reserve boundary, the app alerts the user and identifies the nearest official trailhead.
-4. **Graph-Based Shortest Suitable Routing:**
-   - Primary **A\*** pathfinding with an admissible Haversine great-circle heuristic.
-   - Independent **Dijkstra** algorithm for reference verification.
-   - Strict safety exclusions: closed segments (e.g., active rockfall on `S-07`) and restricted segments (e.g., avalanche hazard on `S-14`) are never traversed.
-5. **Place Search & Manual Coordinates:**
-   - Search bar at the top of the map for instant offline search across all known trailheads, viewpoints, shelters, campsites, and summits.
-   - OpenStreetMap Nominatim fallback when online.
-   - Manual coordinate input modal (WGS84 Latitude & Longitude).
-6. **Offline Storage & Standards-Compliant Export:**
-   - Routes persist locally via **AsyncStorage**.
-   - One-tap native sharing/export in **RFC 7946 GeoJSON** (`[longitude, latitude]` order) and **GPX 1.1 XML** for handheld GPS units.
+- Native interactive map with OpenStreetMap raster tiles.
+- Tap, drag, search, GPS, or manual-coordinate endpoint selection.
+- Exact point-to-trail-polyline snapping instead of nearest-node-only snapping.
+- A* minimum-cost routing with an admissible geographic heuristic.
+- Independent Dijkstra routing for correctness comparison.
+- Automatic exclusion of closed and restricted trails.
+- Exact reconstruction of the selected segment costs and ordered geometries.
+- Visible dashed access lines when a selected pin is off the trail.
+- Saved routes in AsyncStorage.
+- GeoJSON RFC 7946 and GPX 1.1 export through the native share sheet.
+- Trail topology browser, offline-data information, safety roadmap, and settings.
+- Light, dark, and system appearance modes.
+- iOS and Android foreground-location permission handling.
 
----
+## Current dataset
 
-## 🏗️ Directory Structure
+The bundled `Silverpine Alpine Reserve` demonstration dataset contains:
 
+- 18 trail nodes.
+- 24 trail segments.
+- 20 open, routable segments.
+- 3 closed segments.
+- 1 restricted segment.
+- Bidirectional geometry for the current dataset.
+- Node coordinates, names, types, descriptions, and elevations.
+- Segment geometry, distance cost, status, difficulty, and direction.
+
+`S-07`, `S-22`, and `S-23` are closed. `S-14` is restricted. These segments remain visible on the map but are never inserted into the usable routing adjacency list.
+
+## Technology stack
+
+- Expo `58.0.23`
+- React Native `0.88.1`
+- React `19.3.0`
+- TypeScript `6.0`
+- `react-native-maps` for the map, markers, tiles, and polylines
+- `expo-location` for foreground GPS access
+- AsyncStorage for saved routes
+- Lucide React Native for icons
+- Vitest for algorithm and data regression tests
+
+No server or database is required for core route planning. The graph, routing algorithms, restriction rules, and geometry are bundled with the app.
+
+## Application navigation
+
+The bottom navigation contains four primary areas:
+
+1. **Explore** — endpoint selection, map interaction, route planning, route metrics, saving, and export.
+2. **Saved** — locally stored routes, map reload, delete, clear, and export.
+3. **Safety** — current emergency guidance and clearly marked future safety modules.
+4. **Settings** — theme, walking pace, location permission, offline information, and trail dataset access.
+
+The Trail Network and Offline Maps views are sub-screens opened from Settings or the map information action.
+
+## Route-planning pipeline
+
+The entire route calculation follows this order:
+
+1. Validate that start and destination coordinates exist.
+2. Search the geometry of every open trail segment for the closest projected point.
+3. Reject an endpoint when its nearest routable trail is farther than the configured threshold, currently 1,000 metres.
+4. Insert temporary source and destination access nodes at the exact snapped positions.
+5. Split the affected trail cost proportionally between the temporary access node and both original segment endpoints.
+6. If both points lie on the same segment, insert a direct partial-segment edge so the route does not detour through an endpoint.
+7. Run A* or Dijkstra on the augmented usable graph.
+8. Reconstruct the selected ordered edges, orient each geometry in travel direction, and join the polylines without duplicated coordinates.
+9. Sum the exact selected edge costs.
+10. Estimate duration from unrounded metres and the selected walking speed.
+11. Draw the verified trail route and separate dashed access lines from off-trail pins to their snapped locations.
+
+This design fixes the common error where an arbitrary map point is routed from the nearest graph node even though the nearest trail is between two nodes.
+
+## Cost model
+
+The current optimization objective is minimum routable trail distance.
+
+For an edge `e`:
+
+```text
+cost(e) = segment.distanceMeters
 ```
+
+For a path `P`:
+
+```text
+cost(P) = sum(cost(e)) for every selected edge e in P
+```
+
+When an endpoint falls partway along a segment, its partial-edge cost is:
+
+```text
+partial cost = full segment cost × partial geometry length / full geometry length
+```
+
+The UI labels this value as **Trail cost** or **Network cost** and reports it in metres or kilometres. Closed and restricted segments have no usable graph edge, so they cannot contribute to a route.
+
+Difficulty and elevation remain descriptive attributes in this release; they do not change the shortest-distance objective. The Settings screen contains an elevation-aware pacing preference for future duration modelling, but it does not currently alter route choice.
+
+## A* implementation
+
+A* prioritizes a node with:
+
+```text
+f(n) = g(n) + h(n)
+```
+
+- `g(n)` is the known cumulative trail cost from the start.
+- `h(n)` is Haversine straight-line distance to the destination.
+- A binary min-heap provides `O(log V)` insertion and extraction.
+
+The graph calculates a safe heuristic scale from its imported edges. If an imperfect external dataset contains an edge cost below straight-line distance, TrailGuard scales `h(n)` downward so it remains admissible. This prevents A* from returning early with a non-optimal route.
+
+Heap entries include the cumulative cost captured when they were queued. Superseded entries are discarded when popped, so a node is not evaluated again using stale priority data.
+
+Expected complexity is `O((V + E) log V)` with the binary heap. Memory usage is `O(V + E)`.
+
+## Dijkstra implementation
+
+Dijkstra uses the same graph, edge costs, restrictions, and binary heap, but its priority is only cumulative cost:
+
+```text
+priority(n) = g(n)
+```
+
+It is used as an independent reference. For the same endpoints and graph, successful A* and Dijkstra calculations must produce the same minimum total cost. The test suite verifies this for every pair of dataset nodes and for arbitrary segment-snapped endpoints.
+
+## Trail snapping
+
+`closestPointOnPolyline` projects each short trail segment into a local equirectangular plane, calculates the closest point on every line section, and measures the final distance using Haversine.
+
+A `SnapResult` records:
+
+- Original selected coordinate.
+- Exact snapped coordinate.
+- Snapped open segment ID.
+- Distance from the user-selected point to the trail.
+- Distance along the segment from its start.
+- Full segment geometry length.
+- Nearest endpoint node for explanation and compatibility.
+- Threshold status and user-facing message.
+
+Only open segment geometry is considered routable. This avoids snapping a user to a closed shortcut that the graph cannot traverse.
+
+## Graph validation
+
+`TrailGraph.validate()` checks:
+
+- At least one node and segment exist.
+- Every segment references valid endpoint nodes.
+- Every segment has a positive cost.
+- Every geometry has at least two coordinates.
+- Geometry starts and ends at the declared graph nodes.
+- Declared edge cost is not below mapped polyline length.
+- Unusually large differences between geometry length and declared cost are reported as warnings.
+
+The geometry-versus-cost check protects A* heuristic assumptions and catches bad imported data before release.
+
+## Route rendering
+
+The native map draws layers in this order:
+
+1. OpenStreetMap raster tiles.
+2. All trail segments: open trails in slate, closed trails in red dashes, restricted trails in amber dashes.
+3. Calculated route with a dark casing and emerald foreground.
+4. Dashed start and destination access connectors when pins are off-trail.
+5. Snapped-point indicators.
+6. Dataset nodes, GPS position, start pin A, and destination pin B.
+
+Route fitting includes the route plus the original selected pins, ensuring that off-trail access connectors are not cropped.
+
+## Walking time
+
+Duration uses the exact total metres before display rounding:
+
+```text
+duration minutes = round((distance metres / 1000) / speed km/h × 60)
+```
+
+The minimum successful route duration displayed is one minute. Available pace presets are 3, 4, and 5 km/h.
+
+## Project structure
+
+```text
 mobile-app/
+├── App.tsx
+├── app.json
+├── index.ts
+├── package.json
+├── README.md
 ├── src/
 │   ├── components/
-│   │   ├── common/
-│   │   │   ├── Header.tsx                    # Top header with logo, module badge, and coordinate modal trigger
-│   │   │   ├── CoordinateInputModal.tsx      # Manual WGS84 Lat/Lng entry dialog
-│   │   │   └── LocationPermissionBanner.tsx  # GPS permission explanation and enable banner
-│   │   ├── map/
-│   │   │   ├── InteractiveMap.tsx            # Native MapView with OSM tiles, custom pins, and polylines
-│   │   │   └── MapControls.tsx               # Floating GPS recenter, reserve fit, and route fit buttons
-│   │   ├── routing/
-│   │   │   ├── RouteDetailsSheet.tsx         # Bottom sheet with distance, pace, waypoints, and export
-│   │   │   └── SourceDestinationSelector.tsx # Tap mode switcher (Pin A / B), GPS buttons, and route trigger
-│   │   └── search/
-│   │       └── LocationSearchBar.tsx         # Search bar with autocomplete for trails and places
+│   │   ├── common/       headers, GPS banner, coordinate modal
+│   │   ├── map/          native map and floating controls
+│   │   ├── routing/      endpoint selector and route sheet
+│   │   ├── search/       local and online search UI
+│   │   └── widgets/      algorithm comparison and roadmap widgets
 │   ├── data/
-│   │   └── sampleTrailData.ts                # Silverpine Alpine Reserve dataset (18 nodes, 24 segments)
+│   │   └── sampleTrailData.ts
 │   ├── screens/
-│   │   ├── MapScreen.tsx                     # Main interactive map screen
-│   │   ├── SavedRoutesScreen.tsx             # Offline saved routes browser, reloader, and exporter
-│   │   └── TrailNetworkScreen.tsx            # Topology database browser with closure status
+│   │   ├── MapScreen.tsx
+│   │   ├── SavedRoutesScreen.tsx
+│   │   ├── SafetyCentreScreen.tsx
+│   │   ├── SettingsScreen.tsx
+│   │   ├── TrailNetworkScreen.tsx
+│   │   └── OfflineMapsScreen.tsx
 │   ├── services/
-│   │   ├── export/
-│   │   │   └── routeExport.ts                # GeoJSON and GPX format generators
-│   │   ├── geocoding/
-│   │   │   └── geocodingService.ts           # Local trail search + OSM Nominatim geocoding
-│   │   ├── gis/
-│   │   │   ├── haversine.ts                  # Great-circle distance calculations
-│   │   │   └── trailSnapping.ts              # Arbitrary map coordinate snapping engine
-│   │   ├── graph/
-│   │   │   ├── PriorityQueue.ts              # Binary Min-Heap Priority Queue
-│   │   │   └── TrailGraph.ts                 # Usable trail graph model and validation
-│   │   ├── location/
-│   │   │   └── locationService.ts            # Expo Location GPS permissions and positioning
-│   │   ├── routing/
-│   │   │   ├── astar.ts                      # A* shortest path algorithm
-│   │   │   ├── dijkstra.ts                   # Dijkstra reference algorithm
-│   │   │   ├── routeReconstruction.ts        # Path reconstruction and continuous coordinate stitching
-│   │   │   └── routeService.ts               # High-level route planning with snapping
-│   │   └── storage/
-│   │       └── savedRoutesStorage.ts         # AsyncStorage local persistence
+│   │   ├── export/       GeoJSON and GPX generation
+│   │   ├── geocoding/    local search and Nominatim fallback
+│   │   ├── gis/          Haversine, polyline distance, snapping
+│   │   ├── graph/        TrailGraph and binary min-heap
+│   │   ├── location/     Expo foreground location service
+│   │   ├── routing/      A*, Dijkstra, reconstruction, orchestration
+│   │   └── storage/      AsyncStorage saved routes
 │   ├── tests/
-│   │   └── mobileRouting.test.ts             # 11 automated Vitest unit tests
-│   └── theme/
-│       └── colors.ts                         # Forest green, navy/slate, and neutral palette
-├── App.tsx                                   # Root component with Splash screen & 3-tab navigation
-├── app.json                                  # Expo app configuration and Android permissions
-├── package.json
-└── tsconfig.json
+│   │   └── mobileRouting.test.ts
+│   ├── theme/            design tokens and theme context
+│   └── types/            graph, route, snap, and feature types
+└── trailguard-iphone-qr.png
 ```
 
----
+## Prerequisites
 
-## ⚡ Setup & Execution Instructions
+- Node.js 20 or newer is recommended.
+- npm.
+- Expo Go compatible with Expo SDK 58 for physical-device testing.
+- Xcode and an iOS Simulator for local iOS simulation, or Android Studio and an Android emulator.
 
-### Prerequisites
-- Node.js (v18+ recommended)
-- npm (v9+)
-- For testing on physical phones: [Expo Go](https://play.google.com/store/apps/details?id=host.exp.exponent) installed from the Google Play Store.
-- For Android Emulator: Android Studio with an active AVD (Android Virtual Device).
+## Installation
 
-### 1. Installation
-Navigate into the `mobile-app` directory and install dependencies:
+From the repository root:
+
 ```bash
 cd mobile-app
 npm install
 ```
 
-### 2. Run Automated Unit Tests
+Check that the Expo dependency set is aligned:
+
 ```bash
-npm run test
+npx expo-doctor
 ```
-All 11 unit tests verify A\* routing, Dijkstra optimality, snapping logic, boundary thresholding, and GeoJSON formatting.
 
-### 3. Launch the Application
+## Running the app
 
-#### A. Running on a Physical Android Device (Recommended)
-1. Ensure your computer and your Android phone are connected to the same Wi-Fi network.
-2. Start the Expo development server:
-   ```bash
-   npm start
-   ```
-3. A QR code will appear in your terminal.
-4. Open the **Expo Go** app on your Android phone and scan the QR code.
-5. The application will build and launch on your phone.
+Start the local Expo development server:
 
-#### B. Running on an Android Emulator
-1. Start your Android Emulator in Android Studio.
-2. Run:
-   ```bash
-   npm run android
-   ```
-3. Expo will automatically detect the running emulator, install the build client, and launch TRAILGUARD.
+```bash
+npm start
+```
 
-#### C. Running Web Preview (Optional)
-If you wish to inspect the layout in a browser:
+Start with a tunnel when the phone cannot reach the computer over the local network:
+
+```bash
+npm start -- --tunnel --clear
+```
+
+Then scan the terminal QR code with the iPhone Camera or Expo Go on Android.
+
+Platform commands:
+
+```bash
+npm run ios
+npm run android
+```
+
+The web command exists for basic development checks:
+
 ```bash
 npm run web
 ```
 
----
+The native map experience is the supported target; browser behaviour can differ from iOS and Android.
 
-## 🗺️ Map Provider & Geocoding Configuration
+## Using the route planner
 
-### Zero-Cost OpenStreetMap Configuration
-To ensure the application functions without requiring a paid API key for demonstrations:
-- The native map renders OpenStreetMap raster tiles via [`UrlTile`](file:///c:/Users/Eniya/OneDrive/Desktop/SE/mobile-app/src/components/map/InteractiveMap.tsx#L52):
-  `https://tile.openstreetmap.org/{z}/{x}/{y}.png`
-- In Expo Go, this runs out-of-the-box on Android devices without any configuration.
-- Geocoding queries the public OpenStreetMap Nominatim endpoint with rate-limiting protection and instant offline fallback to local trail network nodes.
+1. Open Explore.
+2. Choose whether the next map tap sets the start or destination.
+3. Tap the map, drag a marker, search for a place, choose a known node, use GPS, or enter coordinates manually.
+4. Select A* or Dijkstra.
+5. Choose **Plan route**.
+6. Use the route-fit control if needed.
+7. Drag or tap the route sheet handle to inspect snapping, cost, timing, steps, and algorithm comparison.
+8. Save the route or export GeoJSON/GPX.
 
-### Optional Google Maps API Key Setup (For Standalone APK Production Builds)
-If compiling a standalone release APK via EAS Build (`eas build -p android`), Google Maps requires an API key in [`mobile-app/app.json`](file:///c:/Users/Eniya/OneDrive/Desktop/SE/mobile-app/app.json):
-```json
-{
-  "expo": {
-    "android": {
-      "package": "com.trailguard.app",
-      "config": {
-        "googleMaps": {
-          "apiKey": "YOUR_GOOGLE_MAPS_API_KEY_HERE"
-        }
-      }
-    }
-  }
-}
-```
-> **Security Reminder:** Never commit real private API keys into public source repositories.
+Map planning can continue with bundled topology when tile connectivity is unavailable. The visual raster map and online place results still require internet access.
 
----
+## Search and network use
 
-## 🧪 Automated Test Verification
+Search is offline-first:
 
-Running `npm run test` inside `mobile-app` passes all 11 test specifications:
+1. Node ID, name, type, and description are searched locally.
+2. If fewer than three local results are found, the app requests up to five OpenStreetMap Nominatim results.
+3. The online request times out after 3.5 seconds and falls back silently to local results.
+
+OpenStreetMap tile requests use:
 
 ```text
- ✓ src/tests/mobileRouting.test.ts (11 tests) 17ms
-   ✓ 1. A* finds shortest path in sample graph
-   ✓ 2. Dijkstra finds shortest path in sample graph
-   ✓ 3. Both algorithms return identical minimum total cost
-   ✓ 4. Closed segment S-07 is strictly excluded from routing
-   ✓ 5. Restricted segment S-14 is strictly excluded from routing
-   ✓ 6. Snapping engine snaps arbitrary nearby coordinates to closest trail node
-   ✓ 7. Coordinates far outside the reserve are flagged as out-of-bounds
-   ✓ 8. Arbitrary coordinate route planning executes with snapping and boundaries
-   ✓ 9. Isolated destination N-18 returns no_route result
-   ✓ 10. Same node selection produces validation_error
-   ✓ 11. Exported GeoJSON adheres to RFC 7946 [lng, lat] coordinate order
-
- Test Files  1 passed (1)
-      Tests  11 passed (11)
+https://tile.openstreetmap.org/{z}/{x}/{y}.png
 ```
 
-Running `npm run test` from the root workspace runs both test suites (24 tests total across web and mobile):
+Production deployment should follow the OpenStreetMap tile and Nominatim usage policies or use an appropriate hosted provider.
+
+## Offline behaviour
+
+Available without a network connection:
+
+- Bundled trail nodes and segment geometry.
+- A* and Dijkstra.
+- Segment-level snapping.
+- Restriction enforcement.
+- Previously saved routes.
+- GeoJSON and GPX generation.
+
+Requires a network connection:
+
+- OpenStreetMap raster tile retrieval unless already cached by the native map stack.
+- Nominatim place search.
+
+The regional map-pack cards are roadmap demonstrations; this release does not implement a production raster-tile download manager.
+
+## Saved routes
+
+Saved routes use the AsyncStorage key:
+
 ```text
- ✓ src/tests/routing.test.ts (13 tests) 25ms
- ✓ mobile-app/src/tests/mobileRouting.test.ts (11 tests) 23ms
- Test Files  2 passed (2)
-      Tests  24 passed (24)
+@trailguard_saved_routes_v1
 ```
 
----
+Each record contains its name, endpoints, total cost, duration, selected algorithm, creation date, ordered route coordinates, path IDs, step count, and original selected coordinates. Loading a route rebuilds display endpoints even when it used temporary segment-access nodes.
 
-## 📋 Features Completed vs. Future Roadmap
+Removing the app or clearing its application data can remove saved routes.
 
-| Feature | Status | Notes |
-| :--- | :--- | :--- |
-| **Native Android Interface** | ✅ Completed | Built with React Native & Expo. |
-| **Real Device GPS Integration** | ✅ Completed | Integrated via `expo-location` with permission status handling. |
-| **Arbitrary Map Point Selection** | ✅ Completed | Tap anywhere to place or drag Pin A and Pin B. |
-| **Proximity Snapping & Boundary Check** | ✅ Completed | Snaps coordinates within 1.0 km; warns if out of bounds. |
-| **A\* & Dijkstra Routing** | ✅ Completed | Graph-based search excluding closed (`S-07`) and restricted (`S-14`) trails. |
-| **Place Search & Manual Coords** | ✅ Completed | Offline trail node search + OSM geocoding + Lat/Lng modal. |
-| **Offline Route Storage** | ✅ Completed | Stored in `AsyncStorage` with inspect, load, and delete actions. |
-| **GeoJSON & GPX Sharing** | ✅ Completed | Native Android share sheet with RFC 7946 GeoJSON and GPX 1.1 XML. |
-| **Live Continuous GPS Tracking** | ⏳ Module 2 | Belongs to later modules in project roadmap. |
-| **SOS Emergency Broadcasts / BLE** | ⏳ Module 3 | Scheduled for subsequent development phases. |
-| **Trekking Control Centre** | ⏳ Module 4 | Remote incident monitoring workstation. |
+## Export formats
+
+GeoJSON output is a `FeatureCollection` containing a route `LineString` and endpoint `Point` features when available. Coordinates are converted from the app's internal `[latitude, longitude]` form to the RFC 7946 `[longitude, latitude]` order.
+
+GPX output uses GPX 1.1 XML with waypoints and an ordered track segment. XML text is escaped before export.
+
+## Location permission and privacy
+
+TrailGuard requests foreground location only. It does not implement background location tracking in this release.
+
+- iOS permission text is configured through `NSLocationWhenInUseUsageDescription`.
+- Android requests coarse location, fine location, and internet permissions.
+- Denying location permission does not block manual map selection, search, or coordinate entry.
+- GPS positions and saved routes remain on the device; this project contains no route-upload backend.
+
+## Appearance
+
+`ThemeContext` supports light, dark, and system modes. `app.json` uses `userInterfaceStyle: automatic`. Active screens and routing controls consume semantic color tokens from `src/theme/colors.ts`.
+
+## Testing
+
+Run the full mobile test suite:
+
+```bash
+npm test
+```
+
+The 20 regression tests cover:
+
+- Known A* and Dijkstra shortest paths.
+- Equal optimal cost across both algorithms.
+- Every ordered pair of dataset nodes.
+- Arbitrary points snapped to segment geometry.
+- Direct partial routing when both points are on one segment.
+- Exact equality between reconstructed total and the sum of route steps.
+- Closed and restricted segment exclusion.
+- Unreachable components and identical-endpoint validation.
+- Out-of-bounds snapping.
+- Dataset geometry and endpoint validation.
+- Heuristic scaling for imperfect imported costs.
+- GeoJSON coordinate order and GPX structure.
+- Haversine distance and coordinate formatting.
+
+Type-check without emitting files:
+
+```bash
+npx tsc --noEmit
+```
+
+Validate an iOS JavaScript production bundle:
+
+```bash
+npx expo export --platform ios --output-dir /tmp/trailguard-ios-export
+```
+
+## Adding or replacing trail data
+
+Create a `TrailNetworkDataset` containing nodes and segments, then construct `TrailGraph` with it.
+
+Every production segment should satisfy these rules:
+
+1. `startNodeId` and `endNodeId` exist.
+2. `distanceMeters` is positive and represents the intended optimization cost.
+3. Geometry is ordered from the start node to the end node.
+4. The first and last geometry coordinates meet their declared nodes.
+5. Geometry contains at least two coordinates.
+6. Realistic distance cost is not below the polyline's geographic length.
+7. Direction and status are verified.
+8. Closed or restricted routes include a reason.
+
+Always run `TrailGraph.validate()`, the tests, TypeScript, and a native bundle after changing data.
+
+## Troubleshooting
+
+### Expo Go reports an SDK mismatch
+
+Update Expo Go from the App Store or Play Store. This project requires an Expo Go version that supports SDK 58. Restart Metro with:
+
+```bash
+npm start -- --clear
+```
+
+### `Cannot find native module 'ExpoAsset'`
+
+Update Expo Go, force-close it, restart Metro with a cleared cache, and scan the current QR code again. Confirm dependencies with `npx expo-doctor`.
+
+### The phone cannot open the QR link
+
+Use tunnel mode:
+
+```bash
+npm start -- --tunnel --clear
+```
+
+Keep the terminal process running while the phone uses the app.
+
+### A pin is not directly on the drawn route
+
+This is intentional when the selected point is off-trail. The dashed line connects the pin to the exact snapped trail point. Route cost begins at the snapped routable geometry and does not invent an off-trail path.
+
+### No route is returned
+
+Check whether an endpoint is outside the 1 km threshold, both endpoints resolve to the same location, or the destination lies in a disconnected component. Closed and restricted segments cannot be used as shortcuts.
+
+### The base map is blank but trails are visible
+
+The bundled graph is offline, but OpenStreetMap raster tiles require connectivity. Route planning can still work on the local graph.
+
+## Current limitations and roadmap
+
+- The bundled trail network is fictional.
+- Route choice currently minimizes trail distance; difficulty and elevation do not alter cost.
+- Live continuous/background GPS tracking is not implemented.
+- SOS transmission, BLE mesh, satellite messaging, trekking control centre integration, and automated check-ins are roadmap items, not active emergency services.
+- Production offline raster downloads are not implemented.
+- Online weather, live hazards, and official closure feeds are not connected.
+- There is no user account or cloud synchronization service.
+- A production deployment needs verified authoritative trail data, legal review, privacy review, field testing, and a supported tile/geocoding service.
+
+## Release verification checklist
+
+Before distributing a build:
+
+```bash
+npm install
+npx expo-doctor
+npx tsc --noEmit
+npm test
+npx expo export --platform ios --output-dir /tmp/trailguard-ios-export
+```
+
+Also verify on physical iOS and Android devices: permission denial, GPS success, map taps, marker dragging, same-segment routes, multi-segment routes, disconnected destinations, saved-route reload, both export formats, light/dark themes, and offline behaviour.
+
+## License and data ownership
+
+No license file is currently included in this mobile package. Add an explicit software license before public distribution. The synthetic dataset should not be represented as official trail or safety information.

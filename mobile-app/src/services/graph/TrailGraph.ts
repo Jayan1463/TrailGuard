@@ -3,6 +3,7 @@
  */
 
 import { TrailNode, TrailSegment, TrailNetworkDataset } from '../../types/trail';
+import { haversineDistanceMeters, polylineDistanceMeters } from '../gis/haversine';
 
 export interface GraphEdge {
   fromNodeId: string;
@@ -26,6 +27,7 @@ export class TrailGraph {
   public readonly adjacencyList: Map<string, GraphEdge[]> = new Map();
   public readonly areaName: string;
   public readonly disclaimer: string;
+  private heuristicScale = 1;
 
   constructor(dataset: TrailNetworkDataset) {
     this.areaName = dataset.areaName;
@@ -49,6 +51,12 @@ export class TrailGraph {
       }
 
       if (this.nodes.has(segment.startNodeId) && this.nodes.has(segment.endNodeId)) {
+        const startNode = this.nodes.get(segment.startNodeId)!;
+        const endNode = this.nodes.get(segment.endNodeId)!;
+        const directMeters = haversineDistanceMeters(startNode.lat, startNode.lng, endNode.lat, endNode.lng);
+        if (directMeters > 0) {
+          this.heuristicScale = Math.min(this.heuristicScale, segment.distanceMeters / directMeters);
+        }
         this.adjacencyList.get(segment.startNodeId)?.push({
           fromNodeId: segment.startNodeId,
           toNodeId: segment.endNodeId,
@@ -88,6 +96,14 @@ export class TrailGraph {
     return this.adjacencyList.get(nodeId) || [];
   }
 
+  /**
+   * Multiplier that keeps geographic A* estimates admissible even when an
+   * imported dataset contains edge costs below straight-line distance.
+   */
+  public getHeuristicScale(): number {
+    return Math.max(0, Math.min(1, this.heuristicScale));
+  }
+
   public validate(): GraphValidationResult {
     const errors: string[] = [];
     const warnings: string[] = [];
@@ -105,6 +121,28 @@ export class TrailGraph {
       }
       if (segment.distanceMeters <= 0) {
         errors.push(`Segment "${segment.id}" has invalid distance: ${segment.distanceMeters}m.`);
+      }
+      if (segment.coordinates.length < 2) {
+        errors.push(`Segment "${segment.id}" must contain at least two coordinates.`);
+      }
+
+      const startNode = this.nodes.get(segment.startNodeId);
+      const endNode = this.nodes.get(segment.endNodeId);
+      if (startNode && endNode && segment.coordinates.length >= 2) {
+        const [firstLat, firstLng] = segment.coordinates[0];
+        const [lastLat, lastLng] = segment.coordinates[segment.coordinates.length - 1];
+        const startGap = haversineDistanceMeters(startNode.lat, startNode.lng, firstLat, firstLng);
+        const endGap = haversineDistanceMeters(endNode.lat, endNode.lng, lastLat, lastLng);
+        if (startGap > 3 || endGap > 3) {
+          errors.push(`Segment "${segment.id}" geometry does not meet its endpoint nodes.`);
+        }
+
+        const geometryMeters = polylineDistanceMeters(segment.coordinates);
+        if (segment.distanceMeters + 1 < geometryMeters) {
+          errors.push(`Segment "${segment.id}" cost (${segment.distanceMeters}m) is shorter than its mapped geometry (${Math.round(geometryMeters)}m), which would invalidate A*.`);
+        } else if (segment.distanceMeters > geometryMeters * 1.35) {
+          warnings.push(`Segment "${segment.id}" cost is more than 35% longer than its mapped geometry.`);
+        }
       }
       if (segment.status === 'open') {
         usableEdges += segment.bidirectional ? 2 : 1;

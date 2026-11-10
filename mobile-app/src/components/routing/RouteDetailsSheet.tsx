@@ -79,6 +79,9 @@ export const RouteDetailsSheet: React.FC<Props> = ({ routeResult, comparisonRout
 
   const durationHours = Math.floor(routeResult.estimatedDurationMinutes / 60);
   const durationMinutes = routeResult.estimatedDurationMinutes % 60;
+  const distanceLabel = routeResult.totalDistanceMeters < 1000
+    ? `${routeResult.totalDistanceMeters} m`
+    : `${routeResult.totalDistanceKm} km`;
 
   return (
     <Animated.View style={[styles.sheet, { height: animatedHeight }]}>
@@ -101,7 +104,7 @@ export const RouteDetailsSheet: React.FC<Props> = ({ routeResult, comparisonRout
       </View>
 
       <View style={styles.summaryRow}>
-        <SummaryMetric icon={<Footprints size={16} color={colors.forest600} />} value={`${routeResult.totalDistanceKm} km`} label="DISTANCE" styles={styles} />
+        <SummaryMetric icon={<Footprints size={16} color={colors.forest600} />} value={distanceLabel} label="TRAIL COST" styles={styles} />
         <View style={styles.summaryDivider} />
         <SummaryMetric icon={<Clock3 size={16} color={colors.infoBlue} />} value={`${durationHours ? `${durationHours}h ` : ''}${durationMinutes}m`} label="ESTIMATED" styles={styles} />
         <View style={styles.summaryDivider} />
@@ -134,7 +137,7 @@ export const RouteDetailsSheet: React.FC<Props> = ({ routeResult, comparisonRout
           </View>
 
           <View style={styles.detailGrid}>
-            <DetailCard label="TRAIL SEGMENTS" value={`${routeResult.pathSegments.length}`} caption={`${routeResult.pathNodes.length} waypoints`} styles={styles} />
+            <DetailCard label="NETWORK COST" value={`${routeResult.totalDistanceMeters} m`} caption={`${routeResult.pathSegments.length} segments · ${routeResult.pathNodes.length} points`} styles={styles} />
             <DetailCard label="COMPUTATION" value={`${routeResult.statistics.executionTimeMs} ms`} caption={`${routeResult.statistics.nodesEvaluated} nodes evaluated`} styles={styles} />
           </View>
 

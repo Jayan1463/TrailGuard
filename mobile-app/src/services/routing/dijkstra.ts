@@ -70,18 +70,20 @@ export function findRouteDijkstra(
     };
   }
 
-  const openSet = new PriorityQueue<string>();
+  const openSet = new PriorityQueue<{ nodeId: string; distance: number }>();
   const dist = new Map<string, number>();
   const cameFrom = new Map<string, PredecessorInfo>();
   const visited = new Set<string>();
 
   dist.set(startNodeId, 0);
-  openSet.enqueue(startNodeId, 0);
+  openSet.enqueue({ nodeId: startNodeId, distance: 0 }, 0);
 
   let nodesEvaluated = 0;
 
   while (!openSet.isEmpty()) {
-    const currentId = openSet.dequeue()!;
+    const queued = openSet.dequeueItem()!.element;
+    const currentId = queued.nodeId;
+    if (queued.distance !== dist.get(currentId) || visited.has(currentId)) continue;
     nodesEvaluated++;
 
     if (currentId === destinationNodeId) {
@@ -99,7 +101,6 @@ export function findRouteDijkstra(
       );
     }
 
-    if (visited.has(currentId)) continue;
     visited.add(currentId);
 
     const currentDist = dist.get(currentId) ?? Infinity;
@@ -118,7 +119,7 @@ export function findRouteDijkstra(
           edge,
         });
         dist.set(neighborId, newDist);
-        openSet.enqueue(neighborId, newDist);
+        openSet.enqueue({ nodeId: neighborId, distance: newDist }, newDist);
       }
     }
   }

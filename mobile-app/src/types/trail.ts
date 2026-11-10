@@ -75,6 +75,14 @@ export interface LatLngPoint {
 export interface SnapResult {
   originalPoint: LatLngPoint;
   snappedNode: TrailNode;
+  /** Exact closest point on the routable trail geometry. */
+  snappedPoint?: LatLngPoint;
+  /** Open segment used for segment-level snapping. */
+  snappedSegmentId?: string;
+  /** Distance along the segment geometry from its start coordinate. */
+  distanceAlongSegmentMeters?: number;
+  /** Total geodesic length of the segment polyline. */
+  segmentGeometryLengthMeters?: number;
   distanceMeters: number;
   isWithinThreshold: boolean;
   thresholdMeters: number;

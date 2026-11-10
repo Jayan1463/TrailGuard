@@ -26,6 +26,10 @@ export class PriorityQueue<T> {
   }
 
   dequeue(): T | undefined {
+    return this.dequeueItem()?.element;
+  }
+
+  dequeueItem(): PriorityQueueItem<T> | undefined {
     if (this.isEmpty()) return undefined;
     this.operationCount++;
     const minItem = this.heap[0];
@@ -34,7 +38,7 @@ export class PriorityQueue<T> {
       this.heap[0] = endItem;
       this.sinkDown(0);
     }
-    return minItem.element;
+    return minItem;
   }
 
   peek(): T | undefined {

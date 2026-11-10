@@ -84,8 +84,10 @@ describe('TRAILGUARD Mobile: Core Routing & Snapping Test Suite', () => {
     expect(route.success).toBe(true);
     expect(route.sourceSnap?.snappedNode.id).toBe('N-01');
     expect(route.destinationSnap?.snappedNode.id).toBe('N-05');
-    expect(route.pathNodeIds).toContain('N-01');
-    expect(route.pathNodeIds).toContain('N-05');
+    expect(route.pathNodeIds[0]).toBe('__route_source__');
+    expect(route.pathNodeIds[route.pathNodeIds.length - 1]).toBe('__route_destination__');
+    expect(route.routeCoordinates[0][0]).toBeCloseTo(route.sourceSnap!.snappedPoint!.latitude, 5);
+    expect(route.routeCoordinates.at(-1)![0]).toBeCloseTo(route.destinationSnap!.snappedPoint!.latitude, 5);
   });
 
   it('9. Isolated destination N-18 returns no_route result', () => {
@@ -138,5 +140,90 @@ describe('TRAILGUARD Mobile: Core Routing & Snapping Test Suite', () => {
   it('14. Coordinate formatter outputs cardinal hemispheres correctly', () => {
     const formatted = formatCoordinates(46.5385, 8.4182);
     expect(formatted).toBe('46.5385° N, 8.4182° E');
+  });
+
+  it('15. Segment-level snapping uses a direct partial edge on the same trail', () => {
+    const segment = SAMPLE_TRAIL_NETWORK.segments.find((item) => item.id === 'S-01')!;
+    const sourcePoint = { latitude: 46.5402, longitude: 8.4218 };
+    const destinationPoint = { latitude: 46.5425, longitude: 8.4262 };
+    const route = planRouteFromCoordinates({ sourcePoint, destinationPoint, algorithm: 'A*', graph });
+
+    expect(route.success).toBe(true);
+    expect(route.sourceSnap?.snappedSegmentId).toBe('S-01');
+    expect(route.destinationSnap?.snappedSegmentId).toBe('S-01');
+    expect(route.pathSegments.some((item) => item.id === '__route_direct__')).toBe(true);
+    expect(route.totalDistanceMeters).toBeGreaterThan(0);
+    expect(route.totalDistanceMeters).toBeLessThan(segment.distanceMeters);
+  });
+
+  it('16. Reconstructed cost equals the exact sum of selected edge costs', () => {
+    const route = planRouteFromCoordinates({
+      sourcePoint: { latitude: 46.5394, longitude: 8.4210 },
+      destinationPoint: { latitude: 46.5705, longitude: 8.4320 },
+      algorithm: 'Dijkstra',
+      graph,
+    });
+    expect(route.success).toBe(true);
+    expect(route.totalDistanceMeters).toBe(route.steps.reduce((sum, step) => sum + step.distanceMeters, 0));
+    expect(route.routeCoordinates.length).toBeGreaterThan(route.pathSegments.length);
+  });
+
+  it('17. A* and Dijkstra agree for every node pair in each connected component', () => {
+    const nodes = graph.getAllNodes();
+    for (const start of nodes) {
+      for (const destination of nodes) {
+        if (start.id === destination.id) continue;
+        const astar = findRouteAStar(start.id, destination.id, graph);
+        const dijkstra = findRouteDijkstra(start.id, destination.id, graph);
+        expect(astar.success, `${start.id} -> ${destination.id}`).toBe(dijkstra.success);
+        expect(astar.totalDistanceMeters, `${start.id} -> ${destination.id}`).toBe(dijkstra.totalDistanceMeters);
+      }
+    }
+  });
+
+  it('18. Dataset graph passes endpoint, geometry and admissibility validation', () => {
+    const validation = graph.validate();
+    expect(validation.errors).toEqual([]);
+    expect(validation.isValid).toBe(true);
+    expect(validation.usableEdgeCount).toBeGreaterThan(0);
+  });
+
+  it('19. Segment-snapped A* and Dijkstra return the same optimal cost', () => {
+    const openSegments = SAMPLE_TRAIL_NETWORK.segments.filter((segment) => segment.status === 'open');
+    const pointAt = (segmentIndex: number, coordinateIndex: number) => {
+      const coordinate = openSegments[segmentIndex].coordinates[coordinateIndex];
+      return { latitude: coordinate[0] + 0.00005, longitude: coordinate[1] - 0.00004 };
+    };
+    const pairs = [[0, 3], [2, 8], [5, 12], [9, 17]];
+    for (const [sourceIndex, destinationIndex] of pairs) {
+      const sourcePoint = pointAt(sourceIndex, 1);
+      const destinationPoint = pointAt(destinationIndex, 2);
+      const astar = planRouteFromCoordinates({ sourcePoint, destinationPoint, algorithm: 'A*', graph });
+      const dijkstra = planRouteFromCoordinates({ sourcePoint, destinationPoint, algorithm: 'Dijkstra', graph });
+      expect(astar.success).toBe(dijkstra.success);
+      expect(astar.totalDistanceMeters).toBe(dijkstra.totalDistanceMeters);
+    }
+  });
+
+  it('20. A* scales its heuristic for imperfect imported edge costs', () => {
+    const imperfectGraph = new TrailGraph({
+      areaName: 'Heuristic regression',
+      region: 'Test',
+      disclaimer: 'Test only',
+      nodes: [
+        { id: 'A', name: 'A', lat: 0, lng: 0, type: 'trailhead' },
+        { id: 'B', name: 'B', lat: 1, lng: 0, type: 'junction' },
+        { id: 'D', name: 'D', lat: 0, lng: 0.01, type: 'destination' },
+      ],
+      segments: [
+        { id: 'AD', name: 'Direct', startNodeId: 'A', endNodeId: 'D', distanceMeters: 100, status: 'open', difficulty: 'easy', bidirectional: true, coordinates: [[0, 0], [0, 0.01]] },
+        { id: 'AB', name: 'Imported A-B', startNodeId: 'A', endNodeId: 'B', distanceMeters: 1, status: 'open', difficulty: 'easy', bidirectional: true, coordinates: [[0, 0], [1, 0]] },
+        { id: 'BD', name: 'Imported B-D', startNodeId: 'B', endNodeId: 'D', distanceMeters: 1, status: 'open', difficulty: 'easy', bidirectional: true, coordinates: [[1, 0], [0, 0.01]] },
+      ],
+    });
+    const astar = findRouteAStar('A', 'D', imperfectGraph);
+    const dijkstra = findRouteDijkstra('A', 'D', imperfectGraph);
+    expect(astar.totalDistanceMeters).toBe(2);
+    expect(astar.totalDistanceMeters).toBe(dijkstra.totalDistanceMeters);
   });
 });

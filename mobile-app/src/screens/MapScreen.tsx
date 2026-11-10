@@ -31,6 +31,13 @@ import {
   GeocodingResult,
 } from '../types/trail';
 
+const routeFitCoordinates = (route: RouteResult, source: LatLngPoint | null, destination: LatLngPoint | null) => {
+  const coordinates = route.routeCoordinates.map(([lat, lng]) => ({ latitude: lat, longitude: lng }));
+  if (source) coordinates.push(source);
+  if (destination) coordinates.push(destination);
+  return coordinates;
+};
+
 interface MapScreenProps {
   onOpenDatasetInfo?: () => void;
   loadedSavedRoute?: RouteResult | null;
@@ -189,7 +196,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         // Auto fit to route
         if (res.routeCoordinates.length > 1) {
           mapRef.current?.fitToCoordinates(
-            res.routeCoordinates.map(([lat, lng]) => ({ latitude: lat, longitude: lng })),
+            routeFitCoordinates(res, sourcePoint, destinationPoint),
             { edgePadding: { top: 120, right: 60, bottom: 260, left: 60 }, animated: true }
           );
         }
@@ -331,7 +338,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   const handleFitRoute = () => {
     if (routeResult && routeResult.routeCoordinates.length > 1) {
       mapRef.current?.fitToCoordinates(
-        routeResult.routeCoordinates.map(([lat, lng]) => ({ latitude: lat, longitude: lng })),
+        routeFitCoordinates(routeResult, sourcePoint, destinationPoint),
         { edgePadding: { top: 120, right: 60, bottom: 260, left: 60 }, animated: true }
       );
     }
