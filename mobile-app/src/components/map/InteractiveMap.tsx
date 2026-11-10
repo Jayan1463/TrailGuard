@@ -1,5 +1,5 @@
-import React, { useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
 import MapView, {
   Marker,
   Polyline,
@@ -7,7 +7,8 @@ import MapView, {
   UrlTile,
   Region,
 } from 'react-native-maps';
-import { colors } from '../../theme/colors';
+import { shadows, ThemeColors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 import {
   TrailNode,
   TrailSegment,
@@ -42,6 +43,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onDragDestination,
   mapRef,
 }) => {
+  const { colors, resolvedMode } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   // Default Initial Region (Silverpine Alpine Reserve)
   const initialRegion: Region = {
     latitude: 46.5500,
@@ -56,6 +59,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         ref={mapRef}
         style={styles.map}
         initialRegion={initialRegion}
+        userInterfaceStyle={resolvedMode}
         showsUserLocation={false} // Custom user marker used for clear visual styling
         showsCompass={true}
         showsScale={true}
@@ -117,8 +121,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                 latitude: lat,
                 longitude: lng,
               }))}
-              strokeColor={colors.forest950}
-              strokeWidth={7}
+              strokeColor={colors.routeCasing}
+              strokeWidth={8}
               zIndex={10}
             />
             {/* Vivid emerald foreline */}
@@ -127,8 +131,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                 latitude: lat,
                 longitude: lng,
               }))}
-              strokeColor={colors.emerald500}
-              strokeWidth={4.5}
+              strokeColor={colors.routePrimary}
+              strokeWidth={5}
               zIndex={11}
             />
           </>
@@ -246,7 +250,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -255,14 +259,14 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   nodeDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1.5,
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    borderWidth: 2,
     borderColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 2,
+    elevation: 3,
   },
   nodeInnerDot: {
     width: 4,
@@ -294,15 +298,16 @@ const styles = StyleSheet.create({
     borderColor: colors.white,
   },
   sourcePin: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: colors.forest700,
     borderWidth: 2,
     borderColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
+    shadowColor: colors.shadow,
+    ...shadows.soft,
   },
   pinNeedleSource: {
     width: 3,
@@ -311,15 +316,16 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   destPin: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: colors.dangerRed,
     borderWidth: 2,
     borderColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
+    shadowColor: colors.shadow,
+    ...shadows.soft,
   },
   pinNeedleDest: {
     width: 3,
@@ -334,13 +340,14 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
   },
   calloutCard: {
-    backgroundColor: colors.white,
-    borderRadius: 8,
-    padding: 8,
+    backgroundColor: colors.cardBg,
+    borderRadius: 14,
+    padding: 11,
     borderWidth: 1,
     borderColor: colors.border,
-    minWidth: 140,
-    elevation: 4,
+    minWidth: 170,
+    shadowColor: colors.shadow,
+    ...shadows.soft,
   },
   calloutTitle: {
     fontSize: 12,

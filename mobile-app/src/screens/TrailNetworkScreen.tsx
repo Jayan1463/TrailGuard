@@ -1,393 +1,108 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  ScrollView,
-} from 'react-native';
-import {
-  Database,
-  MapPin,
-  AlertTriangle,
-  Compass,
-  Layers,
-  CheckCircle,
-  XCircle,
-} from 'lucide-react-native';
-import { colors } from '../theme/colors';
+import React, { useMemo, useState } from 'react';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AlertTriangle, ChevronRight, Layers3, MapPin, Mountain } from 'lucide-react-native';
 import { Header } from '../components/common/Header';
 import { SAMPLE_TRAIL_NETWORK } from '../data/sampleTrailData';
-import { TrailNode, TrailSegment } from '../types/trail';
+import { TrailNode } from '../types/trail';
+import { radii, ThemeColors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 
-interface TrailNetworkScreenProps {
-  onSelectNodeForMap: (node: TrailNode) => void;
-}
+interface Props { onSelectNodeForMap: (node: TrailNode) => void; onBack?: () => void; }
 
-export const TrailNetworkScreen: React.FC<TrailNetworkScreenProps> = ({
-  onSelectNodeForMap,
-}) => {
-  const [activeTab, setActiveTab] = useState<'nodes' | 'segments'>('nodes');
-
-  const nodes = SAMPLE_TRAIL_NETWORK.nodes;
-  const segments = SAMPLE_TRAIL_NETWORK.segments;
-
-  const openCount = segments.filter((s) => s.status === 'open').length;
-  const closedCount = segments.filter((s) => s.status === 'closed').length;
-  const restrictedCount = segments.filter((s) => s.status === 'restricted').length;
+export const TrailNetworkScreen: React.FC<Props> = ({ onSelectNodeForMap, onBack }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [tab, setTab] = useState<'nodes' | 'segments'>('nodes');
+  const { nodes, segments } = SAMPLE_TRAIL_NETWORK;
+  const openCount = segments.filter((segment) => segment.status === 'open').length;
+  const hazardCount = segments.length - openCount;
 
   return (
     <View style={styles.container}>
-      <Header subtitle="Silverpine Alpine Reserve Topology" />
-
-      {/* Demonstration Data Warning */}
-      <View style={styles.disclaimerBanner}>
-        <AlertTriangle size={16} color={colors.warningAmber} style={{ marginTop: 1 }} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.disclaimerTitle}>Demonstration Trail Network</Text>
-          <Text style={styles.disclaimerText}>
-            {SAMPLE_TRAIL_NETWORK.disclaimer}
-          </Text>
+      <Header title="Trail network" subtitle="Silverpine Alpine Reserve topology" onBack={onBack} />
+      <View style={styles.summaryWrap}>
+        <View style={styles.disclaimer}><AlertTriangle size={17} color={colors.warningAmber} /><Text style={styles.disclaimerText} numberOfLines={2}>{SAMPLE_TRAIL_NETWORK.disclaimer}</Text></View>
+        <View style={styles.statsRow}>
+          <Stat value={nodes.length} label="Nodes" styles={styles} />
+          <Stat value={segments.length} label="Segments" styles={styles} />
+          <Stat value={openCount} label="Open" styles={styles} accent={colors.forest600} />
+          <Stat value={hazardCount} label="Hazards" styles={styles} accent={colors.crimson600} />
+        </View>
+        <View style={styles.tabs}>
+          <TabButton active={tab === 'nodes'} label={`Waypoints ${nodes.length}`} icon={<MapPin size={16} color={tab === 'nodes' ? colors.forest700 : colors.textMuted} />} onPress={() => setTab('nodes')} styles={styles} />
+          <TabButton active={tab === 'segments'} label={`Trails ${segments.length}`} icon={<Layers3 size={16} color={tab === 'segments' ? colors.forest700 : colors.textMuted} />} onPress={() => setTab('segments')} styles={styles} />
         </View>
       </View>
 
-      {/* Network Summary Stats */}
-      <View style={styles.statsRow}>
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>{nodes.length}</Text>
-          <Text style={styles.statLabel}>Nodes</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>{segments.length}</Text>
-          <Text style={styles.statLabel}>Segments</Text>
-        </View>
-        <View style={[styles.statBox, { backgroundColor: colors.forest50 }]}>
-          <Text style={[styles.statValue, { color: colors.forest800 }]}>{openCount}</Text>
-          <Text style={styles.statLabel}>Open Trails</Text>
-        </View>
-        <View style={[styles.statBox, { backgroundColor: colors.dangerRedLight }]}>
-          <Text style={[styles.statValue, { color: colors.dangerRed }]}>
-            {closedCount + restrictedCount}
-          </Text>
-          <Text style={styles.statLabel}>Restricted</Text>
-        </View>
-      </View>
-
-      {/* Tab Switcher: Nodes vs Segments */}
-      <View style={styles.tabsContainer}>
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'nodes' && styles.tabBtnActive]}
-          onPress={() => setActiveTab('nodes')}
-        >
-          <MapPin
-            size={14}
-            color={activeTab === 'nodes' ? colors.forest800 : colors.navy600}
-          />
-          <Text
-            style={[
-              styles.tabBtnText,
-              activeTab === 'nodes' && styles.tabBtnTextActive,
-            ]}
-          >
-            Trail Nodes ({nodes.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'segments' && styles.tabBtnActive]}
-          onPress={() => setActiveTab('segments')}
-        >
-          <Layers
-            size={14}
-            color={activeTab === 'segments' ? colors.forest800 : colors.navy600}
-          />
-          <Text
-            style={[
-              styles.tabBtnText,
-              activeTab === 'segments' && styles.tabBtnTextActive,
-            ]}
-          >
-            Trail Segments ({segments.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* List Content */}
-      <View style={styles.listContent}>
-        {activeTab === 'nodes' ? (
-          <FlatList
-            data={nodes}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={{ paddingBottom: 24 }}
-            renderItem={({ item }) => (
-              <View style={styles.itemCard}>
-                <View style={styles.itemHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.itemName}>
-                      [{item.id}] {item.name}
-                    </Text>
-                    <Text style={styles.itemType}>
-                      {item.type.toUpperCase()} •{' '}
-                      {item.elevationMeters ? `${item.elevationMeters}m elevation` : ''}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    style={styles.inspectBtn}
-                    onPress={() => onSelectNodeForMap(item)}
-                  >
-                    <Text style={styles.inspectBtnText}>Select on Map</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {item.description ? (
-                  <Text style={styles.itemDesc}>{item.description}</Text>
-                ) : null}
-
-                <Text style={styles.itemCoord}>
-                  WGS84: {item.lat.toFixed(4)}° N, {item.lng.toFixed(4)}° E
-                </Text>
+      {tab === 'nodes' ? (
+        <FlatList
+          data={nodes}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => (
+            <TouchableOpacity style={styles.card} onPress={() => onSelectNodeForMap(item)} accessibilityRole="button" accessibilityLabel={`Select ${item.name} on map`}>
+              <View style={styles.iconBox}><Mountain size={18} color={colors.forest600} /></View>
+              <View style={styles.cardCopy}>
+                <Text style={styles.cardEyebrow}>{item.id} · {item.type.toUpperCase()}</Text>
+                <Text style={styles.cardTitle}>{item.name}</Text>
+                <Text style={styles.cardMeta}>{item.elevationMeters ? `${item.elevationMeters} m elevation · ` : ''}{item.lat.toFixed(4)}°, {item.lng.toFixed(4)}°</Text>
+                {item.description ? <Text style={styles.cardDescription} numberOfLines={2}>{item.description}</Text> : null}
               </View>
-            )}
-          />
-        ) : (
-          <FlatList
-            data={segments}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={{ paddingBottom: 24 }}
-            renderItem={({ item }) => {
-              const isOpen = item.status === 'open';
-              const isClosed = item.status === 'closed';
-
-              return (
-                <View style={styles.itemCard}>
-                  <View style={styles.itemHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.itemName}>
-                        [{item.id}] {item.name}
-                      </Text>
-                      <Text style={styles.itemType}>
-                        {item.startNodeId} ↔ {item.endNodeId} • {item.distanceMeters}m •{' '}
-                        {item.difficulty.toUpperCase()}
-                      </Text>
-                    </View>
-
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        isOpen
-                          ? styles.statusOpen
-                          : isClosed
-                          ? styles.statusClosed
-                          : styles.statusRestricted,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusBadgeText,
-                          isOpen
-                            ? styles.statusTextOpen
-                            : isClosed
-                            ? styles.statusTextClosed
-                            : styles.statusTextRestricted,
-                        ]}
-                      >
-                        {item.status.toUpperCase()}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {item.statusReason ? (
-                    <Text style={styles.closureNotice}>
-                      ⚠️ {item.statusReason}
-                    </Text>
-                  ) : null}
+              <ChevronRight size={19} color={colors.textLight} />
+            </TouchableOpacity>
+          )}
+        />
+      ) : (
+        <FlatList
+          data={segments}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => {
+            const accent = item.status === 'open' ? colors.forest600 : item.status === 'closed' ? colors.crimson600 : colors.warningAmber;
+            const tint = item.status === 'open' ? colors.forest50 : item.status === 'closed' ? colors.crimson50 : colors.amber50;
+            return (
+              <View style={styles.card}>
+                <View style={[styles.iconBox, { backgroundColor: tint }]}><Layers3 size={18} color={accent} /></View>
+                <View style={styles.cardCopy}>
+                  <View style={styles.segmentTitleRow}><Text style={styles.cardTitle} numberOfLines={1}>{item.name}</Text><View style={[styles.statusBadge, { backgroundColor: tint }]}><Text style={[styles.statusText, { color: accent }]}>{item.status.toUpperCase()}</Text></View></View>
+                  <Text style={styles.cardMeta}>{item.id} · {item.startNodeId} ↔ {item.endNodeId} · {item.distanceMeters} m · {item.difficulty}</Text>
+                  {item.statusReason ? <Text style={[styles.cardDescription, { color: accent }]}>{item.statusReason}</Text> : null}
                 </View>
-              );
-            }}
-          />
-        )}
-      </View>
+              </View>
+            );
+          }}
+        />
+      )}
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.screenBg,
-  },
-  disclaimerBanner: {
-    flexDirection: 'row',
-    gap: 8,
-    backgroundColor: colors.warningAmberLight,
-    padding: 10,
-    marginHorizontal: 12,
-    marginTop: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.3)',
-  },
-  disclaimerTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.warningAmber,
-  },
-  disclaimerText: {
-    fontSize: 10,
-    color: colors.warningAmber,
-    lineHeight: 14,
-    marginTop: 2,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 12,
-    marginTop: 10,
-  },
-  statBox: {
-    flex: 1,
-    backgroundColor: colors.white,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.textPrimary,
-    fontFamily: 'monospace',
-  },
-  statLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: colors.textMuted,
-    marginTop: 1,
-  },
-  tabsContainer: {
-    flexDirection: 'row',
-    marginHorizontal: 12,
-    marginVertical: 10,
-    gap: 8,
-  },
-  tabBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    backgroundColor: colors.white,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 6,
-  },
-  tabBtnActive: {
-    backgroundColor: colors.forest50,
-    borderColor: colors.forest700,
-  },
-  tabBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  tabBtnTextActive: {
-    color: colors.forest800,
-    fontWeight: '800',
-  },
-  listContent: {
-    flex: 1,
-    paddingHorizontal: 12,
-  },
-  itemCard: {
-    backgroundColor: colors.white,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    marginBottom: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  itemHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  itemName: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  itemType: {
-    fontSize: 10,
-    color: colors.textSecondary,
-    marginTop: 2,
-    fontWeight: '600',
-  },
-  itemDesc: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 6,
-    lineHeight: 15,
-  },
-  itemCoord: {
-    fontSize: 9,
-    color: colors.navy400,
-    fontFamily: 'monospace',
-    marginTop: 4,
-  },
-  inspectBtn: {
-    backgroundColor: colors.navy100,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  inspectBtnText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.navy800,
-  },
-  statusBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  statusOpen: {
-    backgroundColor: colors.forest50,
-  },
-  statusClosed: {
-    backgroundColor: colors.dangerRedLight,
-  },
-  statusRestricted: {
-    backgroundColor: colors.warningAmberLight,
-  },
-  statusBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    fontFamily: 'monospace',
-  },
-  statusTextOpen: {
-    color: colors.forest800,
-  },
-  statusTextClosed: {
-    color: colors.dangerRed,
-  },
-  statusTextRestricted: {
-    color: colors.warningAmber,
-  },
-  closureNotice: {
-    fontSize: 10,
-    color: colors.dangerRed,
-    marginTop: 6,
-    lineHeight: 14,
-    fontWeight: '500',
-  },
+const Stat = ({ value, label, accent, styles }: { value: number; label: string; accent?: string; styles: ReturnType<typeof createStyles> }) => <View style={styles.stat}><Text style={[styles.statValue, accent ? { color: accent } : null]}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
+const TabButton = ({ active, label, icon, onPress, styles }: { active: boolean; label: string; icon: React.ReactNode; onPress: () => void; styles: ReturnType<typeof createStyles> }) => <TouchableOpacity style={[styles.tabButton, active && styles.tabButtonActive]} onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: active }}>{icon}<Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text></TouchableOpacity>;
+
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.screenBg },
+  summaryWrap: { paddingHorizontal: 12, paddingTop: 10 },
+  disclaimer: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 10, borderRadius: radii.md, backgroundColor: colors.amber50 },
+  disclaimerText: { flex: 1, color: colors.textSecondary, fontSize: 10.5, lineHeight: 15 },
+  statsRow: { flexDirection: 'row', gap: 7, marginTop: 9 },
+  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 57, borderRadius: radii.md, backgroundColor: colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  statValue: { color: colors.textPrimary, fontSize: 17, fontWeight: '800' },
+  statLabel: { color: colors.textMuted, fontSize: 9.5, marginTop: 2 },
+  tabs: { flexDirection: 'row', gap: 7, padding: 4, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted, marginVertical: 10 },
+  tabButton: { flex: 1, minHeight: 42, borderRadius: radii.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  tabButtonActive: { backgroundColor: colors.cardBg },
+  tabText: { color: colors.textMuted, fontSize: 11.5, fontWeight: '700' },
+  tabTextActive: { color: colors.forest700 },
+  list: { paddingHorizontal: 12, paddingBottom: 28 },
+  card: { minHeight: 82, flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 18, backgroundColor: colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginBottom: 8 },
+  iconBox: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest50, marginRight: 10 },
+  cardCopy: { flex: 1, minWidth: 0 },
+  cardEyebrow: { color: colors.forest600, fontSize: 8.5, fontWeight: '800', letterSpacing: 0.6 },
+  cardTitle: { color: colors.textPrimary, fontSize: 13.5, fontWeight: '700', flexShrink: 1 },
+  cardMeta: { color: colors.textMuted, fontSize: 10, marginTop: 3, textTransform: 'capitalize' },
+  cardDescription: { color: colors.textSecondary, fontSize: 10.5, lineHeight: 14, marginTop: 5 },
+  segmentTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  statusBadge: { marginLeft: 'auto', paddingHorizontal: 7, paddingVertical: 3, borderRadius: radii.pill },
+  statusText: { fontSize: 8, fontWeight: '800' },
 });

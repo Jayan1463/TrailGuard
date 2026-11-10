@@ -1,19 +1,12 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import {
-  MapPin,
-  Navigation,
-  ArrowUpDown,
-  RotateCcw,
-  Search,
-  CheckCircle,
-  AlertTriangle,
-} from 'lucide-react-native';
-import { colors } from '../../theme/colors';
+import React, { useMemo } from 'react';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ArrowUpDown, LocateFixed, RotateCcw, Route } from 'lucide-react-native';
 import { LatLngPoint, RoutingAlgorithm } from '../../types/trail';
 import { formatCoordinates } from '../../services/geocoding/geocodingService';
+import { radii, shadows, ThemeColors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 
-interface SourceDestinationSelectorProps {
+interface Props {
   sourcePoint: LatLngPoint | null;
   destinationPoint: LatLngPoint | null;
   sourceLabel?: string;
@@ -30,304 +23,112 @@ interface SourceDestinationSelectorProps {
   hasCurrentLocation: boolean;
 }
 
-export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps> = ({
-  sourcePoint,
-  destinationPoint,
-  sourceLabel,
-  destinationLabel,
-  selectionMode,
-  onSetSelectionMode,
-  onUseCurrentLocation,
-  onSwapEndpoints,
-  onResetEndpoints,
-  onCalculateRoute,
-  algorithm,
-  onToggleAlgorithm,
-  isCalculating,
-  hasCurrentLocation,
-}) => {
-  const canCalculate = Boolean(sourcePoint && destinationPoint && !isCalculating);
+export const SourceDestinationSelector: React.FC<Props> = (props) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const canCalculate = Boolean(props.sourcePoint && props.destinationPoint && !props.isCalculating);
+  const endpointText = (point: LatLngPoint | null, label: string | undefined, empty: string) =>
+    point ? label || formatCoordinates(point.latitude, point.longitude) : empty;
 
   return (
     <View style={styles.card}>
-      {/* Mode Selection Tabs: Source vs Destination */}
-      <View style={styles.modeTabs}>
-        <TouchableOpacity
-          style={[
-            styles.modeTab,
-            selectionMode === 'source' && styles.modeTabActiveSource,
-          ]}
-          onPress={() => onSetSelectionMode('source')}
-          accessibilityRole="tab"
-        >
-          <View style={[styles.pinDot, { backgroundColor: colors.forest700 }]} />
-          <Text
-            style={[
-              styles.modeTabText,
-              selectionMode === 'source' && styles.modeTabTextActive,
-            ]}
-          >
-            1. Tap Source (A)
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.modeTab,
-            selectionMode === 'destination' && styles.modeTabActiveDest,
-          ]}
-          onPress={() => onSetSelectionMode('destination')}
-          accessibilityRole="tab"
-        >
-          <View style={[styles.pinDot, { backgroundColor: colors.dangerRed }]} />
-          <Text
-            style={[
-              styles.modeTabText,
-              selectionMode === 'destination' && styles.modeTabTextActive,
-            ]}
-          >
-            2. Tap Dest (B)
-          </Text>
+      <View style={styles.handle} />
+      <View style={styles.headingRow}>
+        <View>
+          <Text style={styles.eyebrow}>ROUTE PLANNER</Text>
+          <Text style={styles.heading}>Choose two points</Text>
+        </View>
+        <TouchableOpacity style={styles.algorithmChip} onPress={props.onToggleAlgorithm} accessibilityRole="button" accessibilityLabel={`Routing algorithm ${props.algorithm}`}>
+          <Text style={styles.algorithmText}>{props.algorithm}</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Selected Endpoints Details */}
-      <View style={styles.endpointsContainer}>
-        {/* Source Row */}
-        <View style={styles.endpointRow}>
-          <View style={[styles.markerIconBadge, { backgroundColor: colors.forest50 }]}>
-            <Text style={[styles.markerIconText, { color: colors.forest800 }]}>A</Text>
+      <View style={styles.endpointBox}>
+        <TouchableOpacity
+          style={[styles.endpointRow, props.selectionMode === 'source' && styles.endpointActive]}
+          onPress={() => props.onSetSelectionMode('source')}
+          accessibilityRole="button"
+          accessibilityState={{ selected: props.selectionMode === 'source' }}
+        >
+          <View style={[styles.marker, styles.startMarker]}><Text style={styles.markerText}>A</Text></View>
+          <View style={styles.endpointCopy}>
+            <Text style={styles.endpointLabel}>START</Text>
+            <Text style={styles.endpointValue} numberOfLines={1}>{endpointText(props.sourcePoint, props.sourceLabel, 'Tap map or use your location')}</Text>
           </View>
-          <View style={styles.endpointTextContainer}>
-            <Text style={styles.endpointLabel}>STARTING POINT</Text>
-            <Text style={styles.endpointCoord} numberOfLines={1}>
-              {sourcePoint
-                ? sourceLabel || formatCoordinates(sourcePoint.latitude, sourcePoint.longitude)
-                : 'Tap anywhere on map or use GPS...'}
-            </Text>
-          </View>
-        </View>
+          {props.hasCurrentLocation && props.selectionMode === 'source' && (
+            <TouchableOpacity style={styles.inlineAction} onPress={props.onUseCurrentLocation} accessibilityLabel="Use current location as start">
+              <LocateFixed size={18} color={colors.infoBlue} />
+            </TouchableOpacity>
+          )}
+        </TouchableOpacity>
 
-        {/* Destination Row */}
-        <View style={styles.endpointRow}>
-          <View style={[styles.markerIconBadge, { backgroundColor: colors.dangerRedLight }]}>
-            <Text style={[styles.markerIconText, { color: colors.dangerRed }]}>B</Text>
-          </View>
-          <View style={styles.endpointTextContainer}>
+        <View style={styles.connector} />
+
+        <TouchableOpacity
+          style={[styles.endpointRow, props.selectionMode === 'destination' && styles.endpointActive]}
+          onPress={() => props.onSetSelectionMode('destination')}
+          accessibilityRole="button"
+          accessibilityState={{ selected: props.selectionMode === 'destination' }}
+        >
+          <View style={[styles.marker, styles.destinationMarker]}><Text style={styles.markerText}>B</Text></View>
+          <View style={styles.endpointCopy}>
             <Text style={styles.endpointLabel}>DESTINATION</Text>
-            <Text style={styles.endpointCoord} numberOfLines={1}>
-              {destinationPoint
-                ? destinationLabel || formatCoordinates(destinationPoint.latitude, destinationPoint.longitude)
-                : 'Tap anywhere on map to set destination...'}
-            </Text>
+            <Text style={styles.endpointValue} numberOfLines={1}>{endpointText(props.destinationPoint, props.destinationLabel, 'Tap map to choose destination')}</Text>
           </View>
-        </View>
-      </View>
-
-      {/* Utility Toolbar: GPS button, Swap, Algorithm toggle, Reset */}
-      <View style={styles.utilityBar}>
-        {hasCurrentLocation && (
-          <TouchableOpacity
-            style={styles.utilityBtn}
-            onPress={onUseCurrentLocation}
-            accessibilityLabel={`Set current GPS location as ${selectionMode}`}
-          >
-            <Navigation size={13} color={colors.infoBlue} />
-            <Text style={styles.utilityBtnText}>
-              Set GPS as {selectionMode === 'source' ? 'Start' : 'Dest'}
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          style={styles.utilityBtn}
-          onPress={onSwapEndpoints}
-          disabled={!sourcePoint || !destinationPoint}
-        >
-          <ArrowUpDown size={13} color={colors.navy600} />
-          <Text style={styles.utilityBtnText}>Swap</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.utilityBtn, styles.algoBtn]}
-          onPress={onToggleAlgorithm}
-        >
-          <Text style={styles.algoBtnText}>Algo: {algorithm}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.utilityBtn} onPress={onResetEndpoints}>
-          <RotateCcw size={13} color={colors.navy500} />
-          <Text style={styles.utilityBtnText}>Reset</Text>
+          {props.hasCurrentLocation && props.selectionMode === 'destination' && (
+            <TouchableOpacity style={styles.inlineAction} onPress={props.onUseCurrentLocation} accessibilityLabel="Use current location as destination">
+              <LocateFixed size={18} color={colors.infoBlue} />
+            </TouchableOpacity>
+          )}
         </TouchableOpacity>
       </View>
 
-      {/* Find Suitable Route Action Button */}
-      <TouchableOpacity
-        style={[styles.actionBtn, !canCalculate && styles.actionBtnDisabled]}
-        onPress={onCalculateRoute}
-        disabled={!canCalculate}
-        accessibilityRole="button"
-      >
-        <Search size={16} color={colors.white} />
-        <Text style={styles.actionBtnText}>
-          {isCalculating ? 'Computing Optimal Route...' : 'Find Suitable Route'}
-        </Text>
-      </TouchableOpacity>
+      <View style={styles.actionRow}>
+        <TouchableOpacity style={styles.utilityButton} onPress={props.onSwapEndpoints} disabled={!props.sourcePoint || !props.destinationPoint} accessibilityLabel="Swap route endpoints">
+          <ArrowUpDown size={17} color={colors.textSecondary} />
+          <Text style={styles.utilityText}>Swap</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.utilityButton} onPress={props.onResetEndpoints} accessibilityLabel="Reset route endpoints">
+          <RotateCcw size={17} color={colors.textSecondary} />
+          <Text style={styles.utilityText}>Reset</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.routeButton, !canCalculate && styles.routeButtonDisabled]} onPress={props.onCalculateRoute} disabled={!canCalculate} accessibilityRole="button">
+          {props.isCalculating ? <ActivityIndicator size="small" color="#ffffff" /> : <Route size={18} color="#ffffff" />}
+          <Text style={styles.routeButtonText}>{props.isCalculating ? 'Planning…' : 'Plan route'}</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   card: {
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    marginHorizontal: 12,
-    marginBottom: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 5,
-    elevation: 4,
+    marginHorizontal: 10, marginBottom: 8, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 14,
+    borderRadius: 22, backgroundColor: colors.elevatedBg, borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border, shadowColor: colors.shadow, ...shadows.raised,
   },
-  modeTabs: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 10,
-  },
-  modeTab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.navy50,
-  },
-  modeTabActiveSource: {
-    borderColor: colors.forest700,
-    backgroundColor: colors.forest50,
-  },
-  modeTabActiveDest: {
-    borderColor: colors.dangerRed,
-    backgroundColor: colors.dangerRedLight,
-  },
-  pinDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 6,
-  },
-  modeTabText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  modeTabTextActive: {
-    color: colors.textPrimary,
-    fontWeight: '800',
-  },
-  endpointsContainer: {
-    gap: 8,
-    backgroundColor: colors.navy50,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  endpointRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  markerIconBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  markerIconText: {
-    fontSize: 11,
-    fontWeight: '800',
-    fontFamily: 'monospace',
-  },
-  endpointTextContainer: {
-    flex: 1,
-  },
-  endpointLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.textMuted,
-    letterSpacing: 0.5,
-  },
-  endpointCoord: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginTop: 1,
-  },
-  utilityBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginVertical: 10,
-    gap: 6,
-  },
-  utilityBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    backgroundColor: colors.navy100,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 4,
-  },
-  utilityBtnText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  algoBtn: {
-    backgroundColor: colors.forest50,
-    borderColor: colors.forest700,
-  },
-  algoBtnText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.forest800,
-  },
-  actionBtn: {
-    backgroundColor: colors.forest800,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 11,
-    borderRadius: 10,
-    gap: 8,
-    shadowColor: colors.forest900,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 3,
-  },
-  actionBtnDisabled: {
-    backgroundColor: colors.navy300,
-    elevation: 0,
-  },
-  actionBtnText: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
+  handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: colors.borderDark, alignSelf: 'center', marginBottom: 8 },
+  headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  eyebrow: { color: colors.forest700, fontSize: 9, letterSpacing: 1.1, fontWeight: '800' },
+  heading: { color: colors.textPrimary, fontSize: 16, fontWeight: '700', marginTop: 1 },
+  algorithmChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radii.pill, backgroundColor: colors.forest50, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.forest200 },
+  algorithmText: { color: colors.forest700, fontSize: 11, fontWeight: '800' },
+  endpointBox: { borderRadius: radii.lg, backgroundColor: colors.surfaceMuted, padding: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  endpointRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', borderRadius: 13, paddingHorizontal: 8 },
+  endpointActive: { backgroundColor: colors.cardBg },
+  marker: { width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  startMarker: { backgroundColor: colors.forest700 },
+  destinationMarker: { backgroundColor: colors.crimson600 },
+  markerText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  endpointCopy: { flex: 1, minWidth: 0 },
+  endpointLabel: { color: colors.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
+  endpointValue: { color: colors.textPrimary, fontSize: 12.5, fontWeight: '600', marginTop: 2 },
+  connector: { width: 2, height: 7, backgroundColor: colors.borderDark, marginLeft: 21 },
+  inlineAction: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 11 },
+  utilityButton: { height: 44, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
+  utilityText: { color: colors.textSecondary, fontSize: 11, fontWeight: '700' },
+  routeButton: { flex: 1, height: 44, borderRadius: radii.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.forest700 },
+  routeButtonDisabled: { backgroundColor: colors.navy400 },
+  routeButtonText: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
 });

@@ -1,17 +1,8 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
-import { X, Check, MapPin, Compass } from 'lucide-react-native';
-import { colors } from '../../theme/colors';
+import React, { useMemo, useState } from 'react';
+import { View, Text, TextInput, StyleSheet, Modal, Pressable, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { X, Check, Compass, MapPin } from 'lucide-react-native';
+import { ThemeColors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 import { LatLngPoint } from '../../types/trail';
 
 interface CoordinateInputModalProps {
@@ -20,165 +11,103 @@ interface CoordinateInputModalProps {
   onApplyCoordinate: (point: LatLngPoint, target: 'source' | 'destination') => void;
 }
 
-export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
-  visible,
-  onClose,
-  onApplyCoordinate,
-}) => {
+const presets = [
+  { label: 'Pine Valley', code: 'N-01', latitude: 46.5385, longitude: 8.4182 },
+  { label: 'Granite Peak', code: 'N-10', latitude: 46.5742, longitude: 8.4362 },
+  { label: 'Eagle Rock', code: 'N-05', latitude: 46.5612, longitude: 8.4215 },
+];
+
+export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({ visible, onClose, onApplyCoordinate }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [latText, setLatText] = useState('46.5385');
   const [lngText, setLngText] = useState('8.4182');
   const [target, setTarget] = useState<'source' | 'destination'>('source');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleApply = () => {
-    const lat = parseFloat(latText.trim());
-    const lng = parseFloat(lngText.trim());
-
-    if (isNaN(lat) || lat < -90 || lat > 90) {
-      setErrorMsg('Latitude must be a valid number between -90.0 and 90.0');
+    const latitude = Number.parseFloat(latText.trim());
+    const longitude = Number.parseFloat(lngText.trim());
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+      setErrorMsg('Enter a latitude from −90 to 90.');
       return;
     }
-    if (isNaN(lng) || lng < -180 || lng > 180) {
-      setErrorMsg('Longitude must be a valid number between -180.0 and 180.0');
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      setErrorMsg('Enter a longitude from −180 to 180.');
       return;
     }
-
     setErrorMsg(null);
-    onApplyCoordinate({ latitude: lat, longitude: lng }, target);
+    onApplyCoordinate({ latitude, longitude }, target);
     onClose();
   };
 
-  const handleLoadPreset = (lat: number, lng: number) => {
-    setLatText(lat.toString());
-    setLngText(lng.toString());
+  const loadPreset = (latitude: number, longitude: number) => {
+    setLatText(String(latitude));
+    setLngText(String(longitude));
     setErrorMsg(null);
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.overlay}
-      >
-        <View style={styles.modalCard}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.overlay}>
+        <View style={styles.card}>
           <View style={styles.header}>
-            <View style={styles.headerTitleRow}>
-              <Compass size={18} color={colors.forest700} />
-              <Text style={styles.headerTitle}>Manual Coordinate Entry</Text>
+            <View style={styles.titleIcon}><Compass size={19} color={colors.forest700} /></View>
+            <View style={styles.titleBlock}>
+              <Text style={styles.eyebrow}>PRECISE PLACEMENT</Text>
+              <Text style={styles.title}>Enter coordinates</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <X size={18} color={colors.navy600} />
-            </TouchableOpacity>
+            <Pressable onPress={onClose} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Close coordinate entry">
+              <X size={19} color={colors.textSecondary} />
+            </Pressable>
           </View>
 
-          <ScrollView style={styles.body}>
-            {/* Target Selection: Source or Destination */}
-            <Text style={styles.label}>Apply Coordinate As:</Text>
-            <View style={styles.targetRow}>
-              <TouchableOpacity
-                style={[
-                  styles.targetBtn,
-                  target === 'source' && styles.targetBtnActiveSource,
-                ]}
-                onPress={() => setTarget('source')}
-              >
-                <View
-                  style={[
-                    styles.radioDot,
-                    target === 'source' && { backgroundColor: colors.forest700 },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.targetBtnText,
-                    target === 'source' && styles.targetBtnTextActive,
-                  ]}
-                >
-                  Source (Start Pin A)
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.targetBtn,
-                  target === 'destination' && styles.targetBtnActiveDest,
-                ]}
-                onPress={() => setTarget('destination')}
-              >
-                <View
-                  style={[
-                    styles.radioDot,
-                    target === 'destination' && { backgroundColor: colors.dangerRed },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.targetBtnText,
-                    target === 'destination' && styles.targetBtnTextActive,
-                  ]}
-                >
-                  Destination (Pin B)
-                </Text>
-              </TouchableOpacity>
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            <Text style={styles.label}>Set as</Text>
+            <View style={styles.segmentedControl}>
+              {(['source', 'destination'] as const).map((value) => {
+                const selected = target === value;
+                return (
+                  <Pressable key={value} onPress={() => setTarget(value)} style={[styles.segment, selected && styles.segmentActive]} accessibilityRole="radio" accessibilityState={{ selected }}>
+                    <MapPin size={15} color={selected ? '#ffffff' : value === 'source' ? colors.forest700 : colors.dangerRed} />
+                    <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>{value === 'source' ? 'Start point' : 'Destination'}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
-            {/* Latitude Input */}
-            <Text style={styles.label}>WGS84 Latitude (-90.0 to 90.0):</Text>
-            <TextInput
-              style={styles.input}
-              value={latText}
-              onChangeText={setLatText}
-              placeholder="e.g. 46.5385"
-              keyboardType="numeric"
-              autoCapitalize="none"
-            />
+            <View style={styles.inputRow}>
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Latitude</Text>
+                <TextInput style={[styles.input, errorMsg?.includes('latitude') && styles.inputError]} value={latText} onChangeText={setLatText} placeholder="46.5385" placeholderTextColor={colors.textLight} keyboardType="numbers-and-punctuation" autoCapitalize="none" accessibilityLabel="Latitude" />
+                <Text style={styles.hint}>−90 to 90</Text>
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Longitude</Text>
+                <TextInput style={[styles.input, errorMsg?.includes('longitude') && styles.inputError]} value={lngText} onChangeText={setLngText} placeholder="8.4182" placeholderTextColor={colors.textLight} keyboardType="numbers-and-punctuation" autoCapitalize="none" accessibilityLabel="Longitude" />
+                <Text style={styles.hint}>−180 to 180</Text>
+              </View>
+            </View>
 
-            {/* Longitude Input */}
-            <Text style={styles.label}>WGS84 Longitude (-180.0 to 180.0):</Text>
-            <TextInput
-              style={styles.input}
-              value={lngText}
-              onChangeText={setLngText}
-              placeholder="e.g. 8.4182"
-              keyboardType="numeric"
-              autoCapitalize="none"
-            />
+            {errorMsg ? <Text style={styles.errorText} accessibilityRole="alert">{errorMsg}</Text> : null}
 
-            {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
-
-            {/* Quick Demo Coordinates */}
-            <Text style={[styles.label, { marginTop: 12 }]}>Quick Reserve Landmarks:</Text>
-            <View style={styles.presetsRow}>
-              <TouchableOpacity
-                style={styles.presetChip}
-                onPress={() => handleLoadPreset(46.5385, 8.4182)}
-              >
-                <Text style={styles.presetChipText}>Pine Valley (N-01)</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.presetChip}
-                onPress={() => handleLoadPreset(46.5742, 8.4362)}
-              >
-                <Text style={styles.presetChipText}>Granite Peak (N-10)</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.presetChip}
-                onPress={() => handleLoadPreset(46.5612, 8.4215)}
-              >
-                <Text style={styles.presetChipText}>Eagle Rock (N-05)</Text>
-              </TouchableOpacity>
+            <Text style={[styles.label, styles.landmarkLabel]}>Reserve landmarks</Text>
+            <View style={styles.presetList}>
+              {presets.map((preset) => (
+                <Pressable key={preset.code} style={({ pressed }) => [styles.preset, pressed && styles.pressed]} onPress={() => loadPreset(preset.latitude, preset.longitude)}>
+                  <MapPin size={15} color={colors.forest700} />
+                  <Text style={styles.presetText}>{preset.label}</Text>
+                  <Text style={styles.presetCode}>{preset.code}</Text>
+                </Pressable>
+              ))}
             </View>
           </ScrollView>
 
-          {/* Footer Actions */}
           <View style={styles.footer}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.applyBtn} onPress={handleApply}>
-              <Check size={16} color={colors.white} />
-              <Text style={styles.applyBtnText}>Set Location</Text>
-            </TouchableOpacity>
+            <Pressable style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+            <Pressable style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]} onPress={handleApply}>
+              <Check size={17} color="#ffffff" /><Text style={styles.applyText}>Set location</Text>
+            </Pressable>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -186,167 +115,37 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    width: '100%',
-    maxWidth: 400,
-    maxHeight: '80%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 8,
-    overflow: 'hidden',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.navy50,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  closeBtn: {
-    padding: 4,
-  },
-  body: {
-    padding: 16,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginBottom: 6,
-    textTransform: 'uppercase',
-  },
-  targetRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-  },
-  targetBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    backgroundColor: colors.navy50,
-  },
-  targetBtnActiveSource: {
-    borderColor: colors.forest700,
-    backgroundColor: colors.forest50,
-  },
-  targetBtnActiveDest: {
-    borderColor: colors.dangerRed,
-    backgroundColor: colors.dangerRedLight,
-  },
-  radioDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.navy300,
-    marginRight: 6,
-  },
-  targetBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  targetBtnTextActive: {
-    color: colors.textPrimary,
-    fontWeight: '700',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 13,
-    color: colors.textPrimary,
-    backgroundColor: colors.white,
-    marginBottom: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-  },
-  errorText: {
-    color: colors.dangerRed,
-    fontSize: 11,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  presetsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  presetChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    backgroundColor: colors.navy100,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  presetChipText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.navy700,
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    padding: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.navy50,
-    gap: 10,
-  },
-  cancelBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-  },
-  cancelBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  applyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.forest800,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-  },
-  applyBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.white,
-  },
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 20 },
+  card: { width: '100%', maxWidth: 440, maxHeight: '82%', alignSelf: 'center', backgroundColor: colors.elevatedBg, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, shadowColor: colors.shadow, shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.24, shadowRadius: 28, elevation: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border },
+  titleIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.forest50, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  titleBlock: { flex: 1 },
+  eyebrow: { color: colors.forest700, fontSize: 9.5, fontWeight: '800', letterSpacing: 1 },
+  title: { color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginTop: 1 },
+  iconButton: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  body: { padding: 16, paddingBottom: 18 },
+  label: { fontSize: 10.5, fontWeight: '800', color: colors.textMuted, letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 7 },
+  segmentedControl: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: 12, padding: 3, marginBottom: 18 },
+  segment: { flex: 1, minHeight: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  segmentActive: { backgroundColor: colors.forest700 },
+  segmentText: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
+  segmentTextActive: { color: '#ffffff' },
+  inputRow: { flexDirection: 'row', gap: 10 },
+  inputGroup: { flex: 1 },
+  input: { height: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.borderDark, backgroundColor: colors.cardBg, color: colors.textPrimary, fontSize: 15, fontWeight: '600', paddingHorizontal: 12 },
+  inputError: { borderColor: colors.dangerRed },
+  hint: { color: colors.textMuted, fontSize: 10, marginTop: 5 },
+  errorText: { color: colors.dangerRed, fontSize: 11.5, fontWeight: '600', marginTop: 10 },
+  landmarkLabel: { marginTop: 20 },
+  presetList: { gap: 7 },
+  preset: { minHeight: 42, paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardBg, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  presetText: { flex: 1, color: colors.textPrimary, fontSize: 12.5, fontWeight: '600' },
+  presetCode: { color: colors.textMuted, fontSize: 10.5, fontWeight: '700' },
+  footer: { flexDirection: 'row', gap: 10, padding: 14, borderTopWidth: 1, borderTopColor: colors.border },
+  cancelButton: { flex: 0.7, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.borderDark },
+  cancelText: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
+  applyButton: { flex: 1.3, height: 46, borderRadius: 12, backgroundColor: colors.forest700, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
+  applyText: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
+  pressed: { opacity: 0.72 },
 });

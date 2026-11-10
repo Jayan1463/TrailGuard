@@ -1,403 +1,154 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  Alert,
-  Share,
-} from 'react-native';
-import {
-  BookmarkCheck,
-  Compass,
-  Clock,
-  Navigation,
-  Share2,
-  Trash2,
-  Calendar,
-  Layers,
-} from 'lucide-react-native';
-import { colors } from '../theme/colors';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Bookmark, CalendarDays, ChevronRight, Clock3, MapPinned, MoreHorizontal, Route, Share2, Trash2 } from 'lucide-react-native';
 import { Header } from '../components/common/Header';
-import {
-  getSavedRoutes,
-  deleteSavedRoute,
-  clearAllSavedRoutes,
-} from '../services/storage/savedRoutesStorage';
-import { SavedRoute, RouteResult } from '../types/trail';
+import { clearAllSavedRoutes, deleteSavedRoute, getSavedRoutes } from '../services/storage/savedRoutesStorage';
+import { RouteResult, SavedRoute } from '../types/trail';
 import { SAMPLE_TRAIL_NETWORK } from '../data/sampleTrailData';
+import { generateGeoJSON, generateGPX } from '../services/export/routeExport';
+import { radii, shadows, ThemeColors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 
-interface SavedRoutesScreenProps {
-  onLoadRouteToMap: (route: RouteResult) => void;
-}
+interface Props { onLoadRouteToMap: (route: RouteResult) => void; }
 
-export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
-  onLoadRouteToMap,
-}) => {
-  const [savedRoutes, setSavedRoutes] = useState<SavedRoute[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+export const SavedRoutesScreen: React.FC<Props> = ({ onLoadRouteToMap }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [routes, setRoutes] = useState<SavedRoute[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const loadRoutes = async () => {
-    setIsLoading(true);
-    const routes = await getSavedRoutes();
-    setSavedRoutes(routes);
-    setIsLoading(false);
-  };
-
-  useEffect(() => {
-    loadRoutes();
+  const loadRoutes = useCallback(async () => {
+    setLoading(true);
+    setRoutes(await getSavedRoutes());
+    setLoading(false);
   }, []);
+  useEffect(() => { loadRoutes(); }, [loadRoutes]);
 
-  const handleDelete = (id: string, name: string) => {
-    Alert.alert('Delete Route', `Are you sure you want to delete "${name}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteSavedRoute(id);
-          loadRoutes();
-        },
-      },
-    ]);
-  };
-
-  const handleClearAll = () => {
-    Alert.alert(
-      'Clear All Saved Routes',
-      'Are you sure you want to delete all offline saved routes?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear All',
-          style: 'destructive',
-          onPress: async () => {
-            await clearAllSavedRoutes();
-            loadRoutes();
-          },
-        },
-      ]
-    );
-  };
-
-  const handleExportGeoJSON = async (route: SavedRoute) => {
-    const geoJson = {
-      type: 'FeatureCollection',
-      metadata: {
-        generator: 'TRAILGUARD Mobile',
-        exportedAt: new Date().toISOString(),
-      },
-      features: [
-        {
-          type: 'Feature',
-          geometry: {
-            type: 'LineString',
-            coordinates: route.routeCoordinates.map(([lat, lng]) => [lng, lat]),
-          },
-          properties: {
-            name: route.name,
-            totalDistanceKm: route.totalDistanceKm,
-            totalDistanceMeters: route.totalDistanceMeters,
-            algorithm: route.algorithm,
-            createdAt: route.createdAt,
-          },
-        },
-      ],
-    };
-
-    try {
-      await Share.share({
-        title: route.name,
-        message: JSON.stringify(geoJson, null, 2),
-      });
-    } catch (err: any) {
-      Alert.alert('Export Error', err.message);
-    }
-  };
-
-  const handleInspectOnMap = (saved: SavedRoute) => {
-    const nodeMap = new Map(SAMPLE_TRAIL_NETWORK.nodes.map((n) => [n.id, n]));
-    const pathNodes = saved.pathNodeIds.map((id) => nodeMap.get(id)!).filter(Boolean);
-
-    const reconstructedResult: RouteResult = {
+  const reconstruct = (saved: SavedRoute): RouteResult => {
+    const nodeMap = new Map(SAMPLE_TRAIL_NETWORK.nodes.map((node) => [node.id, node]));
+    return {
       success: true,
       status: 'success',
       message: `Loaded saved route: ${saved.name}`,
       algorithm: saved.algorithm,
       pathNodeIds: saved.pathNodeIds,
-      pathNodes,
+      pathNodes: saved.pathNodeIds.map((id) => nodeMap.get(id)!).filter(Boolean),
       pathSegments: [],
       steps: [],
       totalDistanceMeters: saved.totalDistanceMeters,
       totalDistanceKm: saved.totalDistanceKm,
       estimatedDurationMinutes: saved.estimatedDurationMinutes,
-      walkingSpeedKmH: 4.0,
+      walkingSpeedKmH: 4,
       routeCoordinates: saved.routeCoordinates,
       statistics: { executionTimeMs: 0, nodesEvaluated: 0, queueOperations: 0 },
     };
-
-    onLoadRouteToMap(reconstructedResult);
   };
+
+  const exportRoute = async (saved: SavedRoute) => {
+    const result = reconstruct(saved);
+    Alert.alert('Export route', 'Choose a file format', [
+      { text: 'GeoJSON', onPress: async () => Share.share({ title: saved.name, message: generateGeoJSON(result) }) },
+      { text: 'GPX', onPress: async () => Share.share({ title: saved.name, message: generateGPX(result) }) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const remove = (route: SavedRoute) => Alert.alert('Delete saved route?', `“${route.name}” will be removed from this device.`, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: async () => { await deleteSavedRoute(route.id); loadRoutes(); } },
+  ]);
+
+  const clearAll = () => Alert.alert('Delete all saved routes?', 'This removes every route stored on this device.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete all', style: 'destructive', onPress: async () => { await clearAllSavedRoutes(); loadRoutes(); } },
+  ]);
 
   return (
     <View style={styles.container}>
-      <Header subtitle="Offline Saved Trekking Routes" />
-
-      <View style={styles.content}>
-        {savedRoutes.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconCircle}>
-              <BookmarkCheck size={36} color={colors.navy400} />
+      <Header title="Saved routes" subtitle="Your offline trekking library" />
+      {loading ? (
+        <View style={styles.centerState}><ActivityIndicator color={colors.forest600} /><Text style={styles.stateText}>Loading saved routes…</Text></View>
+      ) : routes.length === 0 ? (
+        <View style={styles.centerState}>
+          <View style={styles.emptyIcon}><Bookmark size={30} color={colors.forest600} /></View>
+          <Text style={styles.emptyTitle}>Your routes will live here</Text>
+          <Text style={styles.emptyText}>Plan a route on the map, then choose Save route to keep it available offline.</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={routes}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          refreshing={loading}
+          onRefresh={loadRoutes}
+          ListHeaderComponent={
+            <View style={styles.libraryHeader}>
+              <View><Text style={styles.libraryCount}>{routes.length} {routes.length === 1 ? 'route' : 'routes'}</Text><Text style={styles.libraryHint}>Stored locally on this device</Text></View>
+              <TouchableOpacity onPress={clearAll} style={styles.clearButton}><Text style={styles.clearText}>Clear all</Text></TouchableOpacity>
             </View>
-            <Text style={styles.emptyTitle}>No Saved Routes</Text>
-            <Text style={styles.emptySubtitle}>
-              When you plan a trekking route on the Map screen, tap "Save Route" to persist it locally for offline retrieval.
-            </Text>
-          </View>
-        ) : (
-          <>
-            <View style={styles.listHeader}>
-              <Text style={styles.listCountText}>
-                {savedRoutes.length} Saved {savedRoutes.length === 1 ? 'Route' : 'Routes'}
-              </Text>
-              <TouchableOpacity onPress={handleClearAll}>
-                <Text style={styles.clearAllText}>Clear All</Text>
-              </TouchableOpacity>
-            </View>
-
-            <FlatList
-              data={savedRoutes}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={{ paddingBottom: 24 }}
-              renderItem={({ item }) => {
-                const dateStr = new Date(item.createdAt).toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                });
-
-                return (
-                  <View style={styles.routeCard}>
-                    <View style={styles.cardHeader}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.routeName} numberOfLines={1}>
-                          {item.name}
-                        </Text>
-                        <Text style={styles.routeNodes} numberOfLines={1}>
-                          {item.startNodeName} → {item.destinationNodeName}
-                        </Text>
-                      </View>
-                      <View style={styles.algoBadge}>
-                        <Text style={styles.algoBadgeText}>{item.algorithm}</Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.metricsRow}>
-                      <View style={styles.metricItem}>
-                        <Compass size={13} color={colors.forest700} />
-                        <Text style={styles.metricText}>
-                          {item.totalDistanceKm} km ({item.totalDistanceMeters}m)
-                        </Text>
-                      </View>
-                      <View style={styles.metricItem}>
-                        <Clock size={13} color={colors.navy600} />
-                        <Text style={styles.metricText}>{item.estimatedDurationMinutes} mins</Text>
-                      </View>
-                      <View style={styles.metricItem}>
-                        <Calendar size={13} color={colors.navy500} />
-                        <Text style={styles.metricText}>{dateStr}</Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.cardFooter}>
-                      <TouchableOpacity
-                        style={styles.loadBtn}
-                        onPress={() => handleInspectOnMap(item)}
-                      >
-                        <Navigation size={13} color={colors.white} />
-                        <Text style={styles.loadBtnText}>Inspect on Map</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.exportBtn}
-                        onPress={() => handleExportGeoJSON(item)}
-                      >
-                        <Share2 size={13} color={colors.navy700} />
-                        <Text style={styles.exportBtnText}>Export</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.deleteBtn}
-                        onPress={() => handleDelete(item.id, item.name)}
-                      >
-                        <Trash2 size={14} color={colors.dangerRed} />
-                      </TouchableOpacity>
-                    </View>
+          }
+          renderItem={({ item }) => {
+            const date = new Date(item.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+            return (
+              <View style={styles.card}>
+                <TouchableOpacity style={styles.cardMain} onPress={() => onLoadRouteToMap(reconstruct(item))} activeOpacity={0.78} accessibilityRole="button" accessibilityLabel={`Open ${item.name} on map`}>
+                  <View style={styles.routeGlyph}><Route size={20} color={colors.emerald300} /></View>
+                  <View style={styles.titleCopy}>
+                    <Text style={styles.routeName} numberOfLines={1}>{item.name}</Text>
+                    <Text style={styles.routeEndpoints} numberOfLines={1}>{item.startNodeName} → {item.destinationNodeName}</Text>
                   </View>
-                );
-              }}
-            />
-          </>
-        )}
-      </View>
+                  <ChevronRight size={20} color={colors.textLight} />
+                </TouchableOpacity>
+
+                <View style={styles.metrics}>
+                  <Metric icon={<MapPinned size={14} color={colors.forest600} />} value={`${item.totalDistanceKm} km`} styles={styles} />
+                  <Metric icon={<Clock3 size={14} color={colors.infoBlue} />} value={`${item.estimatedDurationMinutes} min`} styles={styles} />
+                  <Metric icon={<CalendarDays size={14} color={colors.textMuted} />} value={date} styles={styles} />
+                  <View style={styles.algorithmBadge}><Text style={styles.algorithmText}>{item.algorithm}</Text></View>
+                </View>
+
+                <View style={styles.cardActions}>
+                  <TouchableOpacity style={styles.primaryAction} onPress={() => onLoadRouteToMap(reconstruct(item))}><MapPinned size={16} color="#ffffff" /><Text style={styles.primaryActionText}>View on map</Text></TouchableOpacity>
+                  <TouchableOpacity style={styles.secondaryAction} onPress={() => exportRoute(item)} accessibilityLabel="Export saved route"><Share2 size={16} color={colors.textPrimary} /></TouchableOpacity>
+                  <TouchableOpacity style={styles.secondaryAction} onPress={() => remove(item)} accessibilityLabel="Delete saved route"><Trash2 size={16} color={colors.dangerRed} /></TouchableOpacity>
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.screenBg,
-  },
-  content: {
-    flex: 1,
-    padding: 14,
-  },
-  listHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  listCountText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-  },
-  clearAllText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.dangerRed,
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 30,
-  },
-  emptyIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.navy100,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  emptySubtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
-    marginTop: 6,
-  },
-  routeCard: {
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  routeName: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  routeNodes: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  algoBadge: {
-    backgroundColor: colors.forest50,
-    borderWidth: 1,
-    borderColor: colors.forest700,
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  algoBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.forest800,
-    fontFamily: 'monospace',
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginVertical: 10,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.navy100,
-  },
-  metricItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metricText: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    fontWeight: '600',
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  loadBtn: {
-    flex: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.forest800,
-    paddingVertical: 7,
-    borderRadius: 6,
-    gap: 6,
-  },
-  loadBtnText: {
-    color: colors.white,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  exportBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.navy100,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 7,
-    borderRadius: 6,
-    gap: 4,
-  },
-  exportBtnText: {
-    color: colors.navy800,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  deleteBtn: {
-    padding: 7,
-  },
+const Metric = ({ icon, value, styles }: { icon: React.ReactNode; value: string; styles: ReturnType<typeof createStyles> }) => <View style={styles.metric}>{icon}<Text style={styles.metricText}>{value}</Text></View>;
+
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.screenBg },
+  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 38, gap: 10 },
+  stateText: { color: colors.textMuted, fontSize: 13 },
+  emptyIcon: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest50, marginBottom: 5 },
+  emptyTitle: { color: colors.textPrimary, fontSize: 19, fontWeight: '700', textAlign: 'center' },
+  emptyText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  listContent: { padding: 14, paddingBottom: 30 },
+  libraryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
+  libraryCount: { color: colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  libraryHint: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  clearButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radii.pill, backgroundColor: colors.crimson50 },
+  clearText: { color: colors.crimson600, fontSize: 11, fontWeight: '700' },
+  card: { borderRadius: 20, backgroundColor: colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, padding: 13, marginBottom: 12, shadowColor: colors.shadow, ...shadows.soft },
+  cardMain: { flexDirection: 'row', alignItems: 'center' },
+  routeGlyph: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.forest900, alignItems: 'center', justifyContent: 'center', marginRight: 11 },
+  titleCopy: { flex: 1, minWidth: 0 },
+  routeName: { color: colors.textPrimary, fontSize: 14.5, fontWeight: '700' },
+  routeEndpoints: { color: colors.textMuted, fontSize: 11, marginTop: 3 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 13, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  metric: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metricText: { color: colors.textSecondary, fontSize: 10.5, fontWeight: '600' },
+  algorithmBadge: { marginLeft: 'auto', paddingHorizontal: 8, paddingVertical: 4, borderRadius: radii.pill, backgroundColor: colors.forest50 },
+  algorithmText: { color: colors.forest700, fontSize: 9.5, fontWeight: '800' },
+  cardActions: { flexDirection: 'row', gap: 8 },
+  primaryAction: { flex: 1, height: 42, borderRadius: radii.md, backgroundColor: colors.forest700, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  primaryActionText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  secondaryAction: { width: 42, height: 42, borderRadius: radii.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
 });

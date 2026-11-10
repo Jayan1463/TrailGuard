@@ -1,55 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  SafeAreaView,
-} from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
-import {
-  Compass,
-  BookmarkCheck,
-  ShieldAlert,
-  Settings,
-  Shield,
-  ArrowLeft,
-} from 'lucide-react-native';
-import { colors } from './src/theme/colors';
+import React, { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { Bookmark, Compass, Settings, Shield, ShieldCheck } from 'lucide-react-native';
 import { MapScreen } from './src/screens/MapScreen';
 import { SavedRoutesScreen } from './src/screens/SavedRoutesScreen';
 import { SafetyCentreScreen } from './src/screens/SafetyCentreScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TrailNetworkScreen } from './src/screens/TrailNetworkScreen';
-import { RouteResult, TrailNode, LatLngPoint } from './src/types/trail';
-import { getCurrentDeviceLocation } from './src/services/location/locationService';
+import { OfflineMapsScreen } from './src/screens/OfflineMapsScreen';
+import { RouteResult, TrailNode } from './src/types/trail';
+import { radii, shadows, ThemeColors } from './src/theme/colors';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 
-export type AppTab = 'home' | 'saved' | 'safety' | 'settings' | 'network';
+export type AppTab = 'home' | 'saved' | 'safety' | 'settings' | 'network' | 'offline';
 
-export default function App() {
+const MAIN_TABS: Array<{
+  id: Extract<AppTab, 'home' | 'saved' | 'safety' | 'settings'>;
+  label: string;
+  icon: typeof Compass;
+}> = [
+  { id: 'home', label: 'Explore', icon: Compass },
+  { id: 'saved', label: 'Saved', icon: Bookmark },
+  { id: 'safety', label: 'Safety', icon: ShieldCheck },
+  { id: 'settings', label: 'Settings', icon: Settings },
+];
+
+function TrailGuardApp() {
+  const { colors, resolvedMode } = useTheme();
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
   const [previousTab, setPreviousTab] = useState<AppTab>('home');
-  const [isSplashScreen, setIsSplashScreen] = useState(true);
+  const [showSplash, setShowSplash] = useState(true);
   const [loadedSavedRoute, setLoadedSavedRoute] = useState<RouteResult | null>(null);
-  const [deviceLocation, setDeviceLocation] = useState<LatLngPoint | null>(null);
-  const [walkingSpeed, setWalkingSpeed] = useState<number>(4.0);
+  const [requestedNode, setRequestedNode] = useState<TrailNode | null>(null);
+  const [walkingSpeed, setWalkingSpeed] = useState(4);
 
-  // Splash Screen timer (clean branded entrance)
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsSplashScreen(false);
-    }, 1200);
+    const timer = setTimeout(() => setShowSplash(false), 850);
     return () => clearTimeout(timer);
-  }, []);
-
-  // Fetch initial device GPS coordinates
-  useEffect(() => {
-    getCurrentDeviceLocation().then((res) => {
-      if (res.location) {
-        setDeviceLocation(res.location);
-      }
-    });
   }, []);
 
   const navigateTo = (tab: AppTab) => {
@@ -57,308 +47,152 @@ export default function App() {
     setCurrentTab(tab);
   };
 
-  const handleLoadRouteToMap = (route: RouteResult) => {
-    setLoadedSavedRoute(route);
-    navigateTo('home');
+  const returnFromSubScreen = () => {
+    setCurrentTab(
+      previousTab === 'network' || previousTab === 'offline' ? 'settings' : previousTab
+    );
   };
 
-  const handleSelectNodeForMap = (node: TrailNode) => {
-    navigateTo('home');
-  };
-
-  if (isSplashScreen) {
+  if (showSplash) {
     return (
-      <View style={styles.splashContainer}>
-        <ExpoStatusBar style="light" />
-        <View style={styles.splashContent}>
-          <View style={styles.splashLogoCircle}>
-            <Shield size={48} color={colors.emerald400} />
-          </View>
-          <Text style={styles.splashTitle}>TRAILGUARD</Text>
-          <Text style={styles.splashSubtitle}>
-            Intelligent Backcountry Route Planning & Trekking Safety System
-          </Text>
-          <View style={styles.splashBadge}>
-            <Text style={styles.splashBadgeText}>Module 1: Online Path Planning</Text>
-          </View>
+      <View style={styles.splash}>
+        <StatusBar style="light" />
+        <View style={styles.splashMark}>
+          <Shield size={38} color={colors.emerald300} strokeWidth={1.8} />
         </View>
+        <Text style={styles.splashTitle}>TrailGuard</Text>
+        <Text style={styles.splashSubtitle}>Plan confidently. Trek responsibly.</Text>
+        <View style={styles.splashLine} />
       </View>
     );
   }
 
-  const isSubScreen = currentTab === 'network';
+  const isMainTab = MAIN_TABS.some((tab) => tab.id === currentTab);
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.safeArea}>
-        <ExpoStatusBar style="light" />
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <StatusBar style={resolvedMode === 'dark' ? 'light' : currentTab === 'home' ? 'light' : 'dark'} />
 
-        {/* Sub-screen Back Header */}
-        {isSubScreen && (
-          <View style={styles.subHeader}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => setCurrentTab('home')}
-              accessibilityRole="button"
-              accessibilityLabel="Back to Map"
-            >
-              <ArrowLeft size={16} color={colors.emerald400} />
-              <Text style={styles.backButtonText}>Back to Interactive Map</Text>
-            </TouchableOpacity>
-            <View style={styles.subHeaderBadge}>
-              <Text style={styles.subHeaderBadgeText}>TRAIL TOPOLOGY</Text>
-            </View>
-          </View>
+      <View style={styles.content}>
+        {currentTab === 'home' && (
+          <MapScreen
+            loadedSavedRoute={loadedSavedRoute}
+            requestedNode={requestedNode}
+            defaultWalkingSpeed={walkingSpeed}
+            onClearLoadedRoute={() => setLoadedSavedRoute(null)}
+            onClearRequestedNode={() => setRequestedNode(null)}
+            onOpenDatasetInfo={() => navigateTo('network')}
+          />
         )}
+        {currentTab === 'saved' && (
+          <SavedRoutesScreen
+            onLoadRouteToMap={(route) => {
+              setLoadedSavedRoute(route);
+              navigateTo('home');
+            }}
+          />
+        )}
+        {currentTab === 'safety' && <SafetyCentreScreen />}
+        {currentTab === 'settings' && (
+          <SettingsScreen
+            defaultSpeed={walkingSpeed}
+            onSpeedChange={setWalkingSpeed}
+            onOpenOfflineMaps={() => navigateTo('offline')}
+            onOpenTrailNetwork={() => navigateTo('network')}
+          />
+        )}
+        {currentTab === 'network' && (
+          <TrailNetworkScreen
+            onBack={returnFromSubScreen}
+            onSelectNodeForMap={(node) => {
+              setRequestedNode(node);
+              navigateTo('home');
+            }}
+          />
+        )}
+        {currentTab === 'offline' && <OfflineMapsScreen onBack={returnFromSubScreen} />}
+      </View>
 
-        {/* Screen Content based on active Tab */}
-        <View style={styles.mainContent}>
-          {/* Section 1: Home (Main Map & Shortest Path Planning) */}
-          {currentTab === 'home' && (
-            <MapScreen
-              loadedSavedRoute={loadedSavedRoute}
-              onClearLoadedRoute={() => setLoadedSavedRoute(null)}
-              onOpenDatasetInfo={() => navigateTo('network')}
-            />
-          )}
-
-          {/* Section 2: Saved Routes */}
-          {currentTab === 'saved' && (
-            <SavedRoutesScreen onLoadRouteToMap={handleLoadRouteToMap} />
-          )}
-
-          {/* Section 3: Safety Centre (9 Planned Future Modules) */}
-          {currentTab === 'safety' && <SafetyCentreScreen />}
-
-          {/* Section 4: Settings (Preferences & Pacing) */}
-          {currentTab === 'settings' && (
-            <SettingsScreen
-              defaultSpeed={walkingSpeed}
-              onSpeedChange={setWalkingSpeed}
-            />
-          )}
-
-          {/* Sub-screen: Trail Network Dataset Explorer */}
-          {currentTab === 'network' && (
-            <TrailNetworkScreen onSelectNodeForMap={handleSelectNodeForMap} />
-          )}
+      {isMainTab && (
+        <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+          {MAIN_TABS.map((tab) => {
+            const active = currentTab === tab.id;
+            const Icon = tab.icon;
+            const activeColor = tab.id === 'safety' ? colors.crimson600 : colors.forest700;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                style={styles.tab}
+                onPress={() => navigateTo(tab.id)}
+                activeOpacity={0.72}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`${tab.label} tab`}
+              >
+                <View style={[styles.tabIconWrap, active && styles.tabIconWrapActive]}>
+                  <Icon size={20} color={active ? activeColor : colors.textLight} strokeWidth={active ? 2.4 : 2} />
+                </View>
+                <Text style={[styles.tabLabel, active && { color: activeColor, fontWeight: '700' }]}>
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
+      )}
+    </SafeAreaView>
+  );
+}
 
-        {/* 4-Tab Bottom Mobile Navigation Bar (Section 9 Requirement) */}
-        <View style={styles.bottomTabBar}>
-          <TouchableOpacity
-            style={[styles.tabButton, currentTab === 'home' && styles.tabButtonActive]}
-            onPress={() => navigateTo('home')}
-            accessibilityRole="tab"
-            accessibilityLabel="Home — Main Map & Route Planning"
-          >
-            <Compass
-              size={20}
-              color={currentTab === 'home' ? colors.forest800 : colors.navy400}
-            />
-            <Text
-              style={[
-                styles.tabButtonText,
-                currentTab === 'home' && styles.tabButtonTextActive,
-              ]}
-            >
-              Home
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabButton, currentTab === 'saved' && styles.tabButtonActive]}
-            onPress={() => navigateTo('saved')}
-            accessibilityRole="tab"
-            accessibilityLabel="Saved Routes"
-          >
-            <BookmarkCheck
-              size={20}
-              color={currentTab === 'saved' ? colors.forest800 : colors.navy400}
-            />
-            <Text
-              style={[
-                styles.tabButtonText,
-                currentTab === 'saved' && styles.tabButtonTextActive,
-              ]}
-            >
-              Saved
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabButton, currentTab === 'safety' && styles.tabButtonActive]}
-            onPress={() => navigateTo('safety')}
-            accessibilityRole="tab"
-            accessibilityLabel="Safety Centre"
-          >
-            <ShieldAlert
-              size={20}
-              color={currentTab === 'safety' ? colors.dangerRed : colors.navy400}
-            />
-            <Text
-              style={[
-                styles.tabButtonText,
-                currentTab === 'safety' && styles.tabButtonTextSafetyActive,
-              ]}
-            >
-              Safety
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabButton, currentTab === 'settings' && styles.tabButtonActive]}
-            onPress={() => navigateTo('settings')}
-            accessibilityRole="tab"
-            accessibilityLabel="Settings"
-          >
-            <Settings
-              size={20}
-              color={currentTab === 'settings' ? colors.forest800 : colors.navy400}
-            />
-            <Text
-              style={[
-                styles.tabButtonText,
-                currentTab === 'settings' && styles.tabButtonTextActive,
-              ]}
-            >
-              Settings
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <TrailGuardApp />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.forest950,
-  },
-  mainContent: {
-    flex: 1,
-    backgroundColor: colors.screenBg,
-  },
-  subHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.forest950,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.forest800,
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 4,
-  },
-  backButtonText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  subHeaderBadge: {
-    backgroundColor: colors.forest800,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  subHeaderBadgeText: {
-    color: colors.emerald400,
-    fontSize: 9,
-    fontWeight: '800',
-    fontFamily: 'monospace',
-  },
-  bottomTabBar: {
-    flexDirection: 'row',
-    height: 58,
-    backgroundColor: colors.white,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  tabButton: {
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.screenBg },
+  content: { flex: 1, backgroundColor: colors.screenBg },
+  splash: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-  },
-  tabButtonActive: {
-    borderTopWidth: 2,
-    borderTopColor: colors.forest800,
-  },
-  tabButtonText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.navy500,
-    marginTop: 3,
-  },
-  tabButtonTextActive: {
-    color: colors.forest800,
-    fontWeight: '800',
-  },
-  tabButtonTextSafetyActive: {
-    color: colors.dangerRed,
-    fontWeight: '800',
-  },
-  splashContainer: {
-    flex: 1,
     backgroundColor: colors.forest950,
+    paddingHorizontal: 32,
+  },
+  splashMark: {
+    width: 76,
+    height: 76,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  splashContent: {
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  splashLogoCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 20,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 2,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  splashTitle: {
-    color: colors.white,
-    fontSize: 26,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-  splashSubtitle: {
-    color: colors.emerald100,
-    fontSize: 12,
-    fontWeight: '500',
-    textAlign: 'center',
-    marginTop: 6,
-    maxWidth: 240,
-    lineHeight: 18,
-  },
-  splashBadge: {
-    marginTop: 18,
-    backgroundColor: colors.forest800,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 6,
+    backgroundColor: 'rgba(52, 211, 153, 0.12)',
     borderWidth: 1,
-    borderColor: colors.forest700,
+    borderColor: 'rgba(110, 231, 183, 0.28)',
+    marginBottom: 20,
   },
-  splashBadgeText: {
-    color: colors.emerald400,
-    fontSize: 10,
-    fontWeight: '700',
-    fontFamily: 'monospace',
-    textTransform: 'uppercase',
+  splashTitle: { color: '#ffffff', fontSize: 31, fontWeight: '700', letterSpacing: -0.8 },
+  splashSubtitle: { color: '#a7f3d0', fontSize: 14, marginTop: 7 },
+  splashLine: { width: 44, height: 3, borderRadius: 2, backgroundColor: colors.emerald400, marginTop: 28 },
+  tabBar: {
+    flexDirection: 'row',
+    paddingTop: 7,
+    paddingHorizontal: 8,
+    backgroundColor: colors.tabBar,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    shadowColor: colors.shadow,
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 12,
   },
+  tab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabIconWrap: { width: 42, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
+  tabIconWrapActive: { backgroundColor: colors.forest50 },
+  tabLabel: { color: colors.textLight, fontSize: 10.5, fontWeight: '600' },
 });

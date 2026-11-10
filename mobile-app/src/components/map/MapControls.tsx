@@ -1,9 +1,10 @@
-import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Navigation, Maximize2, Route, ZoomIn, ZoomOut } from 'lucide-react-native';
-import { colors } from '../../theme/colors';
+import React, { useMemo } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { LocateFixed, Maximize2, Route } from 'lucide-react-native';
+import { radii, shadows, ThemeColors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 
-interface MapControlsProps {
+interface Props {
   onRecenterUser: () => void;
   onFitReserve: () => void;
   onFitRoute?: () => void;
@@ -11,74 +12,34 @@ interface MapControlsProps {
   hasUserLocation: boolean;
 }
 
-export const MapControls: React.FC<MapControlsProps> = ({
-  onRecenterUser,
-  onFitReserve,
-  onFitRoute,
-  hasRoute,
-  hasUserLocation,
-}) => {
+export const MapControls: React.FC<Props> = ({ onRecenterUser, onFitReserve, onFitRoute, hasRoute, hasUserLocation }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.container}>
       {hasRoute && onFitRoute && (
-        <TouchableOpacity
-          style={[styles.btn, styles.routeBtn]}
-          onPress={onFitRoute}
-          accessibilityLabel="Fit calculated route"
-          accessibilityRole="button"
-        >
-          <Route size={18} color={colors.white} />
+        <TouchableOpacity style={[styles.button, styles.primaryButton]} onPress={onFitRoute} accessibilityRole="button" accessibilityLabel="Fit calculated route">
+          <Route size={19} color="#ffffff" />
         </TouchableOpacity>
       )}
-
       {hasUserLocation && (
-        <TouchableOpacity
-          style={styles.btn}
-          onPress={onRecenterUser}
-          accessibilityLabel="Recenter on current GPS location"
-          accessibilityRole="button"
-        >
-          <Navigation size={18} color={colors.infoBlue} />
+        <TouchableOpacity style={styles.button} onPress={onRecenterUser} accessibilityRole="button" accessibilityLabel="Recenter on current GPS location">
+          <LocateFixed size={19} color={colors.infoBlue} />
         </TouchableOpacity>
       )}
-
-      <TouchableOpacity
-        style={styles.btn}
-        onPress={onFitReserve}
-        accessibilityLabel="Show entire reserve trail network"
-        accessibilityRole="button"
-      >
-        <Maximize2 size={18} color={colors.navy700} />
+      <TouchableOpacity style={styles.button} onPress={onFitReserve} accessibilityRole="button" accessibilityLabel="Show entire trail reserve">
+        <Maximize2 size={19} color={colors.textPrimary} />
       </TouchableOpacity>
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    right: 14,
-    bottom: 200,
-    zIndex: 30,
-    gap: 8,
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { position: 'absolute', right: 12, top: 12, zIndex: 52, gap: 8 },
+  button: {
+    width: 46, height: 46, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.mapControl, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+    shadowColor: colors.shadow, ...shadows.soft,
   },
-  btn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  routeBtn: {
-    backgroundColor: colors.forest800,
-    borderColor: colors.forest900,
-  },
+  primaryButton: { backgroundColor: colors.forest700, borderColor: colors.forest700 },
 });

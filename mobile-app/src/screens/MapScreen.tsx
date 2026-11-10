@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { View, StyleSheet, Alert, Text } from 'react-native';
+import { View, StyleSheet, Alert } from 'react-native';
 import MapView, { Region } from 'react-native-maps';
-import { colors } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { Header } from '../components/common/Header';
 import { LocationSearchBar } from '../components/search/LocationSearchBar';
 import { LocationPermissionBanner } from '../components/common/LocationPermissionBanner';
@@ -33,14 +34,22 @@ import {
 interface MapScreenProps {
   onOpenDatasetInfo?: () => void;
   loadedSavedRoute?: RouteResult | null;
+  requestedNode?: TrailNode | null;
+  defaultWalkingSpeed?: number;
   onClearLoadedRoute?: () => void;
+  onClearRequestedNode?: () => void;
 }
 
 export const MapScreen: React.FC<MapScreenProps> = ({
   onOpenDatasetInfo,
   loadedSavedRoute,
+  requestedNode,
+  defaultWalkingSpeed = 4,
   onClearLoadedRoute,
+  onClearRequestedNode,
 }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const mapRef = useRef<MapView>(null);
   const graph = useMemo(() => new TrailGraph(SAMPLE_TRAIL_NETWORK), []);
   const nodes = useMemo(() => SAMPLE_TRAIL_NETWORK.nodes, []);
@@ -60,8 +69,9 @@ export const MapScreen: React.FC<MapScreenProps> = ({
 
   const [selectionMode, setSelectionMode] = useState<'source' | 'destination'>('source');
   const [algorithm, setAlgorithm] = useState<RoutingAlgorithm>('A*');
-  const [walkingSpeedKmH, setWalkingSpeedKmH] = useState<number>(4.0);
+  const [walkingSpeedKmH, setWalkingSpeedKmH] = useState<number>(defaultWalkingSpeed);
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
+  const [comparisonRoute, setComparisonRoute] = useState<RouteResult | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
 
   // GPS & Permission States
@@ -92,6 +102,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   useEffect(() => {
     if (loadedSavedRoute) {
       setRouteResult(loadedSavedRoute);
+      setComparisonRoute(null);
       if (loadedSavedRoute.pathNodes.length >= 2) {
         const start = loadedSavedRoute.pathNodes[0];
         const dest = loadedSavedRoute.pathNodes[loadedSavedRoute.pathNodes.length - 1];
@@ -102,6 +113,18 @@ export const MapScreen: React.FC<MapScreenProps> = ({
       }
     }
   }, [loadedSavedRoute]);
+
+  useEffect(() => setWalkingSpeedKmH(defaultWalkingSpeed), [defaultWalkingSpeed]);
+
+  useEffect(() => {
+    if (!requestedNode) return;
+    const point = { latitude: requestedNode.lat, longitude: requestedNode.lng };
+    setDestinationPoint(point);
+    setDestinationLabel(`[${requestedNode.id}] ${requestedNode.name}`);
+    setSelectionMode('destination');
+    mapRef.current?.animateToRegion({ ...point, latitudeDelta: 0.03, longitudeDelta: 0.03 });
+    onClearRequestedNode?.();
+  }, [requestedNode, onClearRequestedNode]);
 
   // Online Connectivity Check for Route Planning
   const checkOnlineConnectivity = async (): Promise<boolean> => {
@@ -120,7 +143,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   };
 
   // Execute Route Planning (Online First with Retry)
-  const handleCalculateRoute = useCallback(async (bypassNetworkCheck = false) => {
+  const handleCalculateRoute = useCallback(async (bypassNetworkCheck = false, speedOverride = walkingSpeedKmH) => {
     if (!sourcePoint || !destinationPoint) {
       Alert.alert('Incomplete Selection', 'Please select both a source point and a destination on the map.');
       return;
@@ -150,11 +173,19 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         destinationPoint,
         algorithm,
         graph,
-        walkingSpeedKmH,
+        walkingSpeedKmH: speedOverride,
       });
 
       if (res.success) {
         setRouteResult(res);
+        const comparison = planRouteFromCoordinates({
+          sourcePoint,
+          destinationPoint,
+          algorithm: algorithm === 'A*' ? 'Dijkstra' : 'A*',
+          graph,
+          walkingSpeedKmH: speedOverride,
+        });
+        setComparisonRoute(comparison.success ? comparison : null);
         // Auto fit to route
         if (res.routeCoordinates.length > 1) {
           mapRef.current?.fitToCoordinates(
@@ -164,6 +195,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         }
       } else {
         setRouteResult(null);
+        setComparisonRoute(null);
         Alert.alert('Routing Notice', res.message);
       }
     } catch (err: any) {
@@ -272,6 +304,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     setSourceLabel(undefined);
     setDestinationLabel(undefined);
     setRouteResult(null);
+    setComparisonRoute(null);
     if (onClearLoadedRoute) onClearLoadedRoute();
   };
 
@@ -385,10 +418,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({
           {routeResult && routeResult.success ? (
             <RouteDetailsSheet
               routeResult={routeResult}
+              comparisonRoute={comparisonRoute}
               walkingSpeedKmH={walkingSpeedKmH}
               onChangeWalkingSpeed={(spd) => {
                 setWalkingSpeedKmH(spd);
-                handleCalculateRoute();
+                handleCalculateRoute(false, spd);
               }}
               onClearRoute={() => setRouteResult(null)}
               onSaveRoute={handleSaveCurrentRoute}
@@ -438,7 +472,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.screenBg,

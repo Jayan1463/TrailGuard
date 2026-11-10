@@ -1,515 +1,249 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
+  AccessibilityInfo,
+  Alert,
+  Animated,
+  PanResponder,
   ScrollView,
   Share,
-  Alert,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
 } from 'react-native';
 import {
-  Compass,
-  Footprints,
-  Clock,
-  Layers,
-  Zap,
   BookmarkPlus,
-  Share2,
-  X,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  AlertTriangle,
+  Clock3,
+  Footprints,
   Info,
-  CheckCircle2,
+  Layers3,
+  Share2,
+  Sparkles,
+  X,
 } from 'lucide-react-native';
-import { colors } from '../../theme/colors';
 import { RouteResult } from '../../types/trail';
 import { generateGeoJSON, generateGPX } from '../../services/export/routeExport';
+import { radii, shadows, ThemeColors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 import { RouteAlternativesWidget } from '../widgets/RouteAlternativesWidget';
 
-interface RouteDetailsSheetProps {
+interface Props {
   routeResult: RouteResult;
+  comparisonRoute?: RouteResult | null;
   onClearRoute: () => void;
   onSaveRoute: () => void;
   walkingSpeedKmH: number;
   onChangeWalkingSpeed: (speed: number) => void;
 }
 
-export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
-  routeResult,
-  onClearRoute,
-  onSaveRoute,
-  walkingSpeedKmH,
-  onChangeWalkingSpeed,
-}) => {
-  const [isWaypointsExpanded, setIsWaypointsExpanded] = useState(false);
+type SheetLevel = 'collapsed' | 'partial' | 'full';
 
+export const RouteDetailsSheet: React.FC<Props> = ({ routeResult, comparisonRoute, onClearRoute, onSaveRoute, walkingSpeedKmH, onChangeWalkingSpeed }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { height: windowHeight } = useWindowDimensions();
+  const heights = useMemo(() => ({ collapsed: 178, partial: Math.min(360, windowHeight * 0.45), full: Math.min(650, windowHeight * 0.76) }), [windowHeight]);
+  const [level, setLevel] = useState<SheetLevel>('collapsed');
+  const [waypointsExpanded, setWaypointsExpanded] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const animatedHeight = useRef(new Animated.Value(heights.collapsed)).current;
   const startNode = routeResult.pathNodes[0];
-  const destNode = routeResult.pathNodes[routeResult.pathNodes.length - 1];
+  const destinationNode = routeResult.pathNodes[routeResult.pathNodes.length - 1];
 
-  const handleShareGeoJSON = async () => {
-    try {
-      const geoJson = generateGeoJSON(routeResult);
-      await Share.share({
-        title: `TRAILGUARD Route: ${startNode?.name} to ${destNode?.name}`,
-        message: geoJson,
-      });
-    } catch (err: any) {
-      Alert.alert('Export Error', err.message);
-    }
+  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion); }, []);
+  useEffect(() => { animatedHeight.setValue(heights[level]); }, [heights, level, animatedHeight]);
+
+  const snapTo = (next: SheetLevel) => {
+    setLevel(next);
+    Animated.timing(animatedHeight, { toValue: heights[next], duration: reduceMotion ? 0 : 220, useNativeDriver: false }).start();
   };
 
-  const handleShareGPX = async () => {
+  const panResponder = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 7,
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dy < -45) snapTo(level === 'collapsed' ? 'partial' : 'full');
+      else if (gesture.dy > 45) snapTo(level === 'full' ? 'partial' : 'collapsed');
+    },
+  }), [level, heights, reduceMotion]);
+
+  const share = async (type: 'geojson' | 'gpx') => {
     try {
-      const gpx = generateGPX(routeResult);
-      await Share.share({
-        title: `TRAILGUARD Route: ${startNode?.name} to ${destNode?.name}`,
-        message: gpx,
-      });
-    } catch (err: any) {
-      Alert.alert('Export Error', err.message);
-    }
+      const message = type === 'geojson' ? generateGeoJSON(routeResult) : generateGPX(routeResult);
+      await Share.share({ title: `TrailGuard: ${startNode?.name} to ${destinationNode?.name}`, message });
+    } catch (error: any) { Alert.alert('Export error', error.message); }
   };
+
+  const durationHours = Math.floor(routeResult.estimatedDurationMinutes / 60);
+  const durationMinutes = routeResult.estimatedDurationMinutes % 60;
 
   return (
-    <View style={styles.sheetContainer}>
-      {/* Sheet Drag Handle / Header */}
-      <View style={styles.headerRow}>
-        <View style={styles.titleGroup}>
-          <View style={styles.statusBadge}>
-            <CheckCircle2 size={14} color={colors.forest700} />
-            <Text style={styles.statusBadgeText}>Shortest Suitable Route</Text>
-          </View>
-          <Text style={styles.routeTitle} numberOfLines={1}>
-            {startNode?.name} → {destNode?.name}
-          </Text>
-        </View>
-
-        <TouchableOpacity onPress={onClearRoute} style={styles.closeBtn}>
-          <X size={18} color={colors.navy600} />
+    <Animated.View style={[styles.sheet, { height: animatedHeight }]}>
+      <View style={styles.dragRegion} {...panResponder.panHandlers}>
+        <TouchableOpacity style={styles.dragTouch} onPress={() => snapTo(level === 'collapsed' ? 'partial' : level === 'partial' ? 'full' : 'collapsed')} accessibilityRole="button" accessibilityLabel={`Route details ${level}. Tap to change sheet size`}>
+          <View style={styles.handle} />
         </TouchableOpacity>
+        <View style={styles.headerRow}>
+          <View style={styles.headerCopy}>
+            <View style={styles.successRow}>
+              <CheckCircle2 size={14} color={colors.forest600} />
+              <Text style={styles.successText}>OPTIMAL ROUTE READY</Text>
+            </View>
+            <Text style={styles.routeTitle} numberOfLines={1}>{startNode?.name} → {destinationNode?.name}</Text>
+          </View>
+          <TouchableOpacity onPress={onClearRoute} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Clear route">
+            <X size={19} color={colors.textSecondary} />
+          </TouchableOpacity>
+        </View>
       </View>
 
-      <ScrollView style={styles.scrollBody} showsVerticalScrollIndicator={false}>
-        {/* Snapping Explanation Alert */}
-        {(routeResult.sourceSnap || routeResult.destinationSnap) && (
-          <View style={styles.snapBanner}>
-            <Info size={14} color={colors.infoBlue} style={{ marginTop: 2 }} />
-            <View style={{ flex: 1 }}>
-              {routeResult.sourceSnap && (
-                <Text style={styles.snapText}>
-                  • Start: {routeResult.sourceSnap.message}
-                </Text>
-              )}
-              {routeResult.destinationSnap && (
-                <Text style={styles.snapText}>
-                  • Dest: {routeResult.destinationSnap.message}
-                </Text>
-              )}
-            </View>
-          </View>
-        )}
+      <View style={styles.summaryRow}>
+        <SummaryMetric icon={<Footprints size={16} color={colors.forest600} />} value={`${routeResult.totalDistanceKm} km`} label="DISTANCE" styles={styles} />
+        <View style={styles.summaryDivider} />
+        <SummaryMetric icon={<Clock3 size={16} color={colors.infoBlue} />} value={`${durationHours ? `${durationHours}h ` : ''}${durationMinutes}m`} label="ESTIMATED" styles={styles} />
+        <View style={styles.summaryDivider} />
+        <SummaryMetric icon={<Sparkles size={16} color={colors.warningAmber} />} value={routeResult.algorithm} label="PLANNER" styles={styles} />
+      </View>
 
-        {/* Primary Metrics Grid */}
-        <View style={styles.metricsGrid}>
-          {/* Distance */}
-          <View style={styles.metricCard}>
-            <View style={styles.metricLabelRow}>
-              <Compass size={14} color={colors.forest700} />
-              <Text style={styles.metricLabel}>Distance</Text>
-            </View>
-            <Text style={styles.metricValue}>
-              {routeResult.totalDistanceKm} <Text style={styles.metricUnit}>km</Text>
-            </Text>
-            <Text style={styles.metricSub}>({routeResult.totalDistanceMeters}m on trail)</Text>
-          </View>
-
-          {/* Duration */}
-          <View style={styles.metricCard}>
-            <View style={styles.metricLabelRow}>
-              <Footprints size={14} color={colors.forest700} />
-              <Text style={styles.metricLabel}>Est. Time</Text>
-            </View>
-            <Text style={styles.metricValue}>
-              {Math.floor(routeResult.estimatedDurationMinutes / 60) > 0 &&
-                `${Math.floor(routeResult.estimatedDurationMinutes / 60)}h `}
-              {routeResult.estimatedDurationMinutes % 60}m
-            </Text>
-            <Text style={styles.metricSub}>At {walkingSpeedKmH} km/h pace</Text>
-          </View>
-
-          {/* Segments */}
-          <View style={styles.metricCard}>
-            <View style={styles.metricLabelRow}>
-              <Layers size={14} color={colors.navy600} />
-              <Text style={styles.metricLabel}>Segments</Text>
-            </View>
-            <Text style={styles.metricValue}>{routeResult.pathSegments.length}</Text>
-            <Text style={styles.metricSub}>{routeResult.pathNodes.length} waypoints</Text>
-          </View>
-
-          {/* Algorithm & Runtime */}
-          <View style={styles.metricCard}>
-            <View style={styles.metricLabelRow}>
-              <Zap size={14} color={colors.warningAmber} />
-              <Text style={styles.metricLabel}>Algorithm</Text>
-            </View>
-            <Text style={styles.metricValue}>{routeResult.algorithm}</Text>
-            <Text style={styles.metricSub}>Calculated in {routeResult.statistics.executionTimeMs}ms</Text>
-          </View>
-        </View>
-
-        {/* Walking Pace Selector */}
-        <View style={styles.paceContainer}>
-          <Text style={styles.paceLabel}>Configurable Walking Pace:</Text>
-          <View style={styles.paceBtnGroup}>
-            {[3.0, 4.0, 5.0].map((speed) => (
-              <TouchableOpacity
-                key={speed}
-                style={[
-                  styles.paceBtn,
-                  walkingSpeedKmH === speed && styles.paceBtnActive,
-                ]}
-                onPress={() => onChangeWalkingSpeed(speed)}
-              >
-                <Text
-                  style={[
-                    styles.paceBtnText,
-                    walkingSpeedKmH === speed && styles.paceBtnTextActive,
-                  ]}
-                >
-                  {speed === 3.0 ? '3.0 (Leisure)' : speed === 4.0 ? '4.0 (Moderate)' : '5.0 (Brisk)'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Waypoints Accordion */}
-        <View style={styles.accordionContainer}>
-          <TouchableOpacity
-            style={styles.accordionHeader}
-            onPress={() => setIsWaypointsExpanded(!isWaypointsExpanded)}
-          >
-            <Text style={styles.accordionTitle}>
-              Route Trail Steps ({routeResult.steps.length})
-            </Text>
-            {isWaypointsExpanded ? (
-              <ChevronUp size={16} color={colors.navy600} />
-            ) : (
-              <ChevronDown size={16} color={colors.navy600} />
-            )}
-          </TouchableOpacity>
-
-          {isWaypointsExpanded && (
-            <View style={styles.waypointsList}>
-              {routeResult.steps.map((step, idx) => (
-                <View key={step.segmentId + idx} style={styles.waypointItem}>
-                  <View style={styles.waypointIndex}>
-                    <Text style={styles.waypointIndexText}>{idx + 1}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.waypointName}>{step.segmentName}</Text>
-                    <Text style={styles.waypointDetail}>
-                      {step.fromNode.name} → {step.toNode.name}
-                    </Text>
-                    <Text style={styles.waypointMeta}>
-                      {step.distanceMeters}m • {step.difficulty.toUpperCase()} • {step.status.toUpperCase()}
-                    </Text>
-                  </View>
-                </View>
-              ))}
+      {level !== 'collapsed' && (
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+          {(routeResult.sourceSnap || routeResult.destinationSnap) && (
+            <View style={styles.infoBanner}>
+              <Info size={16} color={colors.infoBlue} />
+              <View style={styles.infoCopy}>
+                {routeResult.sourceSnap && <Text style={styles.infoText}>Start: {routeResult.sourceSnap.message}</Text>}
+                {routeResult.destinationSnap && <Text style={styles.infoText}>Destination: {routeResult.destinationSnap.message}</Text>}
+              </View>
             </View>
           )}
-        </View>
 
-        {/* Algorithm Comparison & Alternatives */}
-        <RouteAlternativesWidget primaryRoute={routeResult} />
+          <Text style={styles.sectionLabel}>WALKING PACE</Text>
+          <View style={styles.segmentedControl}>
+            {[{ speed: 3, label: 'Leisure' }, { speed: 4, label: 'Moderate' }, { speed: 5, label: 'Brisk' }].map((item) => {
+              const active = walkingSpeedKmH === item.speed;
+              return (
+                <TouchableOpacity key={item.speed} style={[styles.segment, active && styles.segmentActive]} onPress={() => onChangeWalkingSpeed(item.speed)} accessibilityState={{ selected: active }}>
+                  <Text style={[styles.segmentValue, active && styles.segmentValueActive]}>{item.speed}.0</Text>
+                  <Text style={[styles.segmentLabel, active && styles.segmentValueActive]}>{item.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
-        {/* Demonstration Data Warning */}
-        <View style={styles.disclaimerCard}>
-          <AlertTriangle size={14} color={colors.warningAmber} style={{ marginTop: 1 }} />
-          <Text style={styles.disclaimerText}>
-            Demonstration topology data for Silverpine Alpine Reserve. Not intended for physical wilderness navigation without verified topographic authority survey.
-          </Text>
-        </View>
-      </ScrollView>
+          <View style={styles.detailGrid}>
+            <DetailCard label="TRAIL SEGMENTS" value={`${routeResult.pathSegments.length}`} caption={`${routeResult.pathNodes.length} waypoints`} styles={styles} />
+            <DetailCard label="COMPUTATION" value={`${routeResult.statistics.executionTimeMs} ms`} caption={`${routeResult.statistics.nodesEvaluated} nodes evaluated`} styles={styles} />
+          </View>
 
-      {/* Action Buttons Bar */}
-      <View style={styles.actionsBar}>
-        <TouchableOpacity style={styles.saveActionBtn} onPress={onSaveRoute}>
-          <BookmarkPlus size={16} color={colors.white} />
-          <Text style={styles.saveActionBtnText}>Save Route</Text>
+          <View style={styles.accordion}>
+            <TouchableOpacity style={styles.accordionHeader} onPress={() => setWaypointsExpanded(!waypointsExpanded)} accessibilityRole="button" accessibilityState={{ expanded: waypointsExpanded }}>
+              <View style={styles.accordionTitleRow}>
+                <Layers3 size={16} color={colors.textSecondary} />
+                <Text style={styles.accordionTitle}>Trail steps ({routeResult.steps.length})</Text>
+              </View>
+              {waypointsExpanded ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+            </TouchableOpacity>
+            {waypointsExpanded && routeResult.steps.map((step, index) => (
+              <View key={`${step.segmentId}-${index}`} style={styles.stepRow}>
+                <View style={styles.stepIndex}><Text style={styles.stepIndexText}>{index + 1}</Text></View>
+                <View style={styles.stepCopy}>
+                  <Text style={styles.stepName}>{step.segmentName}</Text>
+                  <Text style={styles.stepMeta}>{step.fromNode.name} → {step.toNode.name}</Text>
+                  <Text style={styles.stepMeta}>{step.distanceMeters} m · {step.difficulty} · {step.status}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+
+          {level === 'full' && (
+            <RouteAlternativesWidget
+              primaryRoute={routeResult.algorithm === 'A*' ? routeResult : comparisonRoute}
+              dijkstraRoute={routeResult.algorithm === 'Dijkstra' ? routeResult : comparisonRoute}
+            />
+          )}
+
+          <View style={styles.warningCard}>
+            <Text style={styles.warningTitle}>Demonstration trail data</Text>
+            <Text style={styles.warningText}>Verify conditions with the local land authority before physical wilderness navigation.</Text>
+          </View>
+        </ScrollView>
+      )}
+
+      <View style={styles.actions}>
+        <TouchableOpacity style={styles.saveButton} onPress={onSaveRoute} accessibilityRole="button">
+          <BookmarkPlus size={17} color="#ffffff" /><Text style={styles.saveText}>Save route</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity style={styles.exportActionBtn} onPress={handleShareGeoJSON}>
-          <Share2 size={14} color={colors.navy700} />
-          <Text style={styles.exportActionBtnText}>GeoJSON</Text>
+        <TouchableOpacity style={styles.exportButton} onPress={() => share('geojson')} accessibilityLabel="Export GeoJSON">
+          <Share2 size={16} color={colors.textPrimary} /><Text style={styles.exportText}>GeoJSON</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity style={styles.exportActionBtn} onPress={handleShareGPX}>
-          <Share2 size={14} color={colors.navy700} />
-          <Text style={styles.exportActionBtnText}>GPX</Text>
+        <TouchableOpacity style={styles.exportButton} onPress={() => share('gpx')} accessibilityLabel="Export GPX">
+          <Share2 size={16} color={colors.textPrimary} /><Text style={styles.exportText}>GPX</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </Animated.View>
   );
 };
 
-const styles = StyleSheet.create({
-  sheetContainer: {
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    maxHeight: '52%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  titleGroup: {
-    flex: 1,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  statusBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.forest700,
-    textTransform: 'uppercase',
-  },
-  routeTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.textPrimary,
-    marginTop: 2,
-  },
-  closeBtn: {
-    padding: 6,
-  },
-  scrollBody: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  snapBanner: {
-    backgroundColor: colors.infoBlueLight,
-    padding: 8,
-    borderRadius: 8,
-    marginBottom: 10,
-    flexDirection: 'row',
-    gap: 6,
-  },
-  snapText: {
-    fontSize: 11,
-    color: colors.infoBlue,
-    lineHeight: 14,
-    fontWeight: '500',
-  },
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 10,
-  },
-  metricCard: {
-    flex: 1,
-    minWidth: '46%',
-    backgroundColor: colors.navy50,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    padding: 8,
-  },
-  metricLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 3,
-  },
-  metricLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-  },
-  metricValue: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.textPrimary,
-    fontFamily: 'monospace',
-  },
-  metricUnit: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  metricSub: {
-    fontSize: 9,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  paceContainer: {
-    marginBottom: 10,
-  },
-  paceLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginBottom: 4,
-  },
-  paceBtnGroup: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  paceBtn: {
-    flex: 1,
-    paddingVertical: 6,
-    alignItems: 'center',
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.navy50,
-  },
-  paceBtnActive: {
-    backgroundColor: colors.forest800,
-    borderColor: colors.forest900,
-  },
-  paceBtnText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  paceBtnTextActive: {
-    color: colors.white,
-    fontWeight: '700',
-  },
-  accordionContainer: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    overflow: 'hidden',
-    marginBottom: 10,
-  },
-  accordionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 10,
-    backgroundColor: colors.navy50,
-  },
-  accordionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  waypointsList: {
-    padding: 8,
-    backgroundColor: colors.white,
-    gap: 8,
-  },
-  waypointItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  waypointIndex: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.navy200,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  waypointIndexText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: colors.navy800,
-  },
-  waypointName: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  waypointDetail: {
-    fontSize: 10,
-    color: colors.textSecondary,
-    marginTop: 1,
-  },
-  waypointMeta: {
-    fontSize: 9,
-    color: colors.textMuted,
-    fontFamily: 'monospace',
-    marginTop: 2,
-  },
-  disclaimerCard: {
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: colors.warningAmberLight,
-    padding: 8,
-    borderRadius: 8,
-    marginBottom: 10,
-  },
-  disclaimerText: {
-    flex: 1,
-    fontSize: 10,
-    color: colors.warningAmber,
-    lineHeight: 13,
-  },
-  actionsBar: {
-    flexDirection: 'row',
-    padding: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.white,
-    gap: 8,
-  },
-  saveActionBtn: {
-    flex: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.forest800,
-    paddingVertical: 10,
-    borderRadius: 8,
-    gap: 6,
-  },
-  saveActionBtnText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  exportActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.navy100,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 10,
-    borderRadius: 8,
-    gap: 4,
-  },
-  exportActionBtnText: {
-    color: colors.navy800,
-    fontSize: 11,
-    fontWeight: '700',
-  },
+const SummaryMetric = ({ icon, value, label, styles }: { icon: React.ReactNode; value: string; label: string; styles: ReturnType<typeof createStyles> }) => (
+  <View style={styles.summaryMetric}>{icon}<Text style={styles.summaryValue}>{value}</Text><Text style={styles.summaryLabel}>{label}</Text></View>
+);
+
+const DetailCard = ({ label, value, caption, styles }: { label: string; value: string; caption: string; styles: ReturnType<typeof createStyles> }) => (
+  <View style={styles.detailCard}><Text style={styles.detailLabel}>{label}</Text><Text style={styles.detailValue}>{value}</Text><Text style={styles.detailCaption}>{caption}</Text></View>
+);
+
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  sheet: { marginHorizontal: 8, marginBottom: 6, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.elevatedBg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, shadowColor: colors.shadow, ...shadows.raised },
+  dragRegion: { paddingHorizontal: 14 },
+  dragTouch: { height: 18, alignItems: 'center', justifyContent: 'center' },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderDark },
+  headerRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center' },
+  headerCopy: { flex: 1, minWidth: 0 },
+  successRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  successText: { color: colors.forest600, fontSize: 9, letterSpacing: 0.8, fontWeight: '800' },
+  routeTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 2 },
+  closeButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
+  summaryRow: { height: 62, flexDirection: 'row', alignItems: 'center', marginHorizontal: 12, paddingHorizontal: 6, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
+  summaryMetric: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  summaryDivider: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: colors.borderDark },
+  summaryValue: { color: colors.textPrimary, fontSize: 13, fontWeight: '800', marginTop: 2 },
+  summaryLabel: { color: colors.textMuted, fontSize: 8, fontWeight: '800', letterSpacing: 0.6, marginTop: 1 },
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
+  infoBanner: { flexDirection: 'row', gap: 8, padding: 11, borderRadius: radii.md, backgroundColor: colors.infoBlueLight, marginBottom: 14 },
+  infoCopy: { flex: 1, gap: 3 },
+  infoText: { color: colors.textSecondary, fontSize: 11.5, lineHeight: 16 },
+  sectionLabel: { color: colors.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 0.9, marginBottom: 7 },
+  segmentedControl: { flexDirection: 'row', gap: 5, padding: 4, borderRadius: radii.md, backgroundColor: colors.surfaceMuted, marginBottom: 12 },
+  segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10 },
+  segmentActive: { backgroundColor: colors.forest700 },
+  segmentValue: { color: colors.textPrimary, fontSize: 12, fontWeight: '800' },
+  segmentLabel: { color: colors.textMuted, fontSize: 9, marginTop: 1 },
+  segmentValueActive: { color: '#ffffff' },
+  detailGrid: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  detailCard: { flex: 1, borderRadius: radii.md, padding: 11, backgroundColor: colors.surfaceMuted },
+  detailLabel: { color: colors.textMuted, fontSize: 8.5, fontWeight: '800', letterSpacing: 0.6 },
+  detailValue: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', marginTop: 4 },
+  detailCaption: { color: colors.textMuted, fontSize: 9.5, marginTop: 2 },
+  accordion: { borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden', marginBottom: 12 },
+  accordionHeader: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, backgroundColor: colors.surfaceMuted },
+  accordionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  accordionTitle: { color: colors.textPrimary, fontSize: 12.5, fontWeight: '700' },
+  stepRow: { flexDirection: 'row', padding: 11, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  stepIndex: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest50, marginRight: 9 },
+  stepIndexText: { color: colors.forest700, fontSize: 10, fontWeight: '800' },
+  stepCopy: { flex: 1 },
+  stepName: { color: colors.textPrimary, fontSize: 12, fontWeight: '700' },
+  stepMeta: { color: colors.textMuted, fontSize: 10, marginTop: 2, textTransform: 'capitalize' },
+  warningCard: { padding: 11, borderRadius: radii.md, backgroundColor: colors.warningAmberLight },
+  warningTitle: { color: colors.warningAmber, fontSize: 11, fontWeight: '800' },
+  warningText: { color: colors.textSecondary, fontSize: 10.5, lineHeight: 15, marginTop: 2 },
+  actions: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.cardBg },
+  saveButton: { flex: 1.5, height: 42, borderRadius: radii.md, backgroundColor: colors.forest700, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  saveText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  exportButton: { flex: 1, height: 42, borderRadius: radii.md, backgroundColor: colors.surfaceMuted, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  exportText: { color: colors.textPrimary, fontSize: 10.5, fontWeight: '700' },
 });

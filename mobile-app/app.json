@@ -4,7 +4,7 @@
     "slug": "trailguard-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#064e3b",
     "ios": {
       "supportsTablet": true,

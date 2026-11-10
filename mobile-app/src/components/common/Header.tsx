@@ -1,152 +1,72 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Shield, MapPin, SlidersHorizontal, Info } from 'lucide-react-native';
-import { colors } from '../../theme/colors';
+import React, { useMemo } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ArrowLeft, Info, Shield, SlidersHorizontal } from 'lucide-react-native';
+import { radii, ThemeColors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 
 interface HeaderProps {
   title?: string;
   subtitle?: string;
   showLogo?: boolean;
+  onBack?: () => void;
   onOpenCoordInput?: () => void;
   onOpenInfo?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  title = 'TRAILGUARD',
-  subtitle = 'Shortest Suitable Trekking Path Planning',
+  title = 'TrailGuard',
+  subtitle = 'Shortest suitable trekking routes',
   showLogo = true,
+  onBack,
   onOpenCoordInput,
   onOpenInfo,
 }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.container}>
-      <View style={styles.content}>
-        <View style={styles.leftRow}>
-          {showLogo && (
-            <View style={styles.logoBadge}>
-              <Shield size={20} color={colors.emerald400} />
-            </View>
-          )}
-          <View>
-            <View style={styles.titleRow}>
-              <Text style={styles.title}>{title}</Text>
-              <View style={styles.moduleBadge}>
-                <Text style={styles.moduleBadgeText}>MOD 1</Text>
-              </View>
-            </View>
-            <Text style={styles.subtitle} numberOfLines={1}>
-              {subtitle}
-            </Text>
+      <View style={styles.leading}>
+        {onBack ? (
+          <TouchableOpacity onPress={onBack} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Go back">
+            <ArrowLeft size={20} color={colors.textPrimary} />
+          </TouchableOpacity>
+        ) : showLogo ? (
+          <View style={styles.logo}>
+            <Shield size={19} color={colors.emerald300} strokeWidth={2} />
           </View>
+        ) : null}
+        <View style={styles.titleBlock}>
+          <Text style={styles.title} numberOfLines={1}>{title}</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
         </View>
-
-        <View style={styles.actionRow}>
-          {onOpenCoordInput && (
-            <TouchableOpacity
-              onPress={onOpenCoordInput}
-              style={styles.iconButton}
-              accessibilityLabel="Enter coordinates manually"
-              accessibilityRole="button"
-            >
-              <SlidersHorizontal size={18} color={colors.white} />
-            </TouchableOpacity>
-          )}
-
-          {onOpenInfo && (
-            <TouchableOpacity
-              onPress={onOpenInfo}
-              style={styles.iconButton}
-              accessibilityLabel="Dataset & topology information"
-              accessibilityRole="button"
-            >
-              <Info size={18} color={colors.white} />
-            </TouchableOpacity>
-          )}
-        </View>
+      </View>
+      <View style={styles.actions}>
+        {onOpenCoordInput && (
+          <TouchableOpacity onPress={onOpenCoordInput} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Enter coordinates manually">
+            <SlidersHorizontal size={19} color={colors.textPrimary} />
+          </TouchableOpacity>
+        )}
+        {onOpenInfo && (
+          <TouchableOpacity onPress={onOpenInfo} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Open trail network information">
+            <Info size={19} color={colors.textPrimary} />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
-    backgroundColor: colors.forest900,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.forest800,
-    paddingTop: 10,
-    paddingBottom: 12,
-    paddingHorizontal: 16,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
+    minHeight: 58, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', backgroundColor: colors.cardBg, borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border, zIndex: 60,
   },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  leftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  logoBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  title: {
-    color: colors.white,
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  moduleBadge: {
-    backgroundColor: colors.forest800,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 4,
-    marginLeft: 6,
-    borderWidth: 1,
-    borderColor: colors.forest700,
-  },
-  moduleBadgeText: {
-    color: colors.emerald400,
-    fontSize: 9,
-    fontWeight: '700',
-    fontFamily: 'monospace',
-  },
-  subtitle: {
-    color: colors.navy200,
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: colors.forest800,
-    borderWidth: 1,
-    borderColor: colors.forest700,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  leading: { flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0, gap: 10 },
+  logo: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest900 },
+  titleBlock: { flex: 1, minWidth: 0 },
+  title: { fontSize: 17, lineHeight: 21, fontWeight: '700', letterSpacing: -0.35, color: colors.textPrimary },
+  subtitle: { fontSize: 10.5, lineHeight: 14, color: colors.textMuted, marginTop: 1 },
+  actions: { flexDirection: 'row', gap: 8, marginLeft: 10 },
+  iconButton: { width: 38, height: 38, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
 });
