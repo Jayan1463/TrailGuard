@@ -4,6 +4,17 @@ appId: com.trailguard.app
 - tapOn:
     id: open-terrain-tools
 - tapOn:
+    id: routing-mode-offtrail
+- scrollUntilVisible:
+    element:
+      id: maximum-offtrail-slope
+    direction: DOWN
+- swipe:
+    from:
+      id: maximum-offtrail-slope
+    direction: LEFT
+    duration: 600
+- tapOn:
     id: objective-custom
 - scrollUntilVisible:
     element:
@@ -27,6 +38,12 @@ appId: com.trailguard.app
 - launchApp
 - tapOn:
     id: open-terrain-tools
+- scrollUntilVisible:
+    element:
+      id: maximum-offtrail-slope
+    direction: DOWN
+- assertVisible:
+    id: maximum-offtrail-slope
 - scrollUntilVisible:
     element:
       id: weight-distanceWeight

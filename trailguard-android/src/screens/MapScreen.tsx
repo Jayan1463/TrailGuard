@@ -35,6 +35,7 @@ import { locationService } from '../services/location/locationService';
 import { geocodingService } from '../services/geocoding/geocodingService';
 import { realRoutingService } from '../services/routing/realRoutingService';
 import { TerrainRoutingEngine, alpineDataset } from '../services/routing/terrainRoutingEngine';
+import { OffTrailRoutingEngine } from '../services/routing/offTrailRoutingEngine';
 import { navigationEngine } from '../services/navigation/navigationEngine';
 import { demService as bundledDemService, BENCHMARK_LANDMARKS } from '../services/dem/demService';
 import {
@@ -60,6 +61,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
   const [activeDataset, setActiveDataset] = useState(alpineDataset);
   const [demService, setDemService] = useState(bundledDemService);
   const terrainRoutingEngine = useMemo(() => new TerrainRoutingEngine(activeDataset,demService), [activeDataset,demService]);
+  const offTrailRoutingEngine = useMemo(() => new OffTrailRoutingEngine(demService,workspace.overlays), [demService,workspace.overlays]);
   useEffect(() => {
     loadTerrainSettings().then(setSettings).catch(() => Alert.alert('Settings unavailable','Saved terrain settings could not be read. Defaults are active.'));
     loadImportedWorkspace().then(({workspace,dem,dataset}) => {setWorkspace(workspace);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);})
@@ -284,6 +286,38 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
     }
 
     setIsCalculating(true);
+
+    if (settings.routingMode === 'offTrail') {
+      showToast('Building a least-cost route across the DEM terrain grid...');
+      try {
+        if (!demService.isPointInCoverage(pinA) || !demService.isPointInCoverage(pinB)) {
+          setRealRoute(null);
+          Alert.alert('Terrain Data Required','Off-trail routing never falls back to roads. Import a WGS84 DEM that covers both endpoints and the complete area between them.');
+          return;
+        }
+        const multiResult = offTrailRoutingEngine.calculateRoute({
+          sourcePoint:pinA,destinationPoint:pinB,sourceName:pinAName,destinationName:pinBName,mode:modeToUse,
+          profile:settings.profile==='auto'?'balanced':settings.profile,customWeights:settings.weights,
+          maximumSlopePercent:settings.maximumOffTrailSlopePercent,
+        });
+        if (!multiResult.success || !multiResult.availableRoutes.length) {
+          setRealRoute(null);
+          Alert.alert('No Off-Trail Corridor',multiResult.message);
+          showToast(multiResult.message,4500);
+          return;
+        }
+        const primary=multiResult.availableRoutes[0];
+        setRealRoute(terrainRoutingEngine.toRealRouteResult(primary,multiResult.availableRoutes,pinAName,pinBName,pinA,pinB));
+        setIsPlannerCollapsed(true);
+        showToast(`Off-trail corridor ready: ${primary.totalDistanceKm} km, +${primary.elevationGainMeters}m`);
+      } catch (e:any) {
+        setRealRoute(null);
+        Alert.alert('Off-Trail Routing Error',e.message||'The terrain grid could not be searched.');
+      } finally {
+        setIsCalculating(false);
+      }
+      return;
+    }
 
     const isInsideA = terrainRoutingEngine.isInsideCoverage(pinA);
     const isInsideB = terrainRoutingEngine.isInsideCoverage(pinB);
@@ -530,6 +564,18 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
   const handleRecalculateNavRoute = async () => {
     if (!userLocation || !pinB) return;
     showToast('Recalculating route from current position...');
+
+    if(settings.routingMode==='offTrail'){
+      if(!demService.isPointInCoverage(userLocation)||!demService.isPointInCoverage(pinB)){
+        showToast('Off-trail reroute stopped: current position is outside DEM coverage.',4500);return;
+      }
+      const multi=offTrailRoutingEngine.calculateRoute({sourcePoint:userLocation,destinationPoint:pinB,sourceName:'Current Position',destinationName:pinBName,mode:travelMode,profile:settings.profile==='auto'?'balanced':settings.profile,customWeights:settings.weights,maximumSlopePercent:settings.maximumOffTrailSlopePercent});
+      if(!multi.success||!multi.availableRoutes.length){showToast(`Off-trail reroute stopped: ${multi.message}`,4500);return;}
+      const rerouted=terrainRoutingEngine.toRealRouteResult(multi.availableRoutes[0],multi.availableRoutes,'Current Position',pinBName,userLocation,pinB);
+      setRealRoute(rerouted);setPinA(userLocation);setPinAName('Current Position');
+      setNavigationSession(navigationEngine.initializeNavigationSession(rerouted,userLocation));
+      showToast('Off-trail terrain rerouting complete.');return;
+    }
 
     if (terrainRoutingEngine.isInsideCoverage(userLocation) && terrainRoutingEngine.isInsideCoverage(pinB)) {
       const multi = terrainRoutingEngine.calculateMultiChoiceRoutes({

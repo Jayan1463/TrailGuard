@@ -3,6 +3,7 @@ import { DEMDatasetHeader } from '../../types/dem';
 import { TrailNetworkDataset, TrailNode, TrailSegment } from '../../types/trail';
 import { DemService } from '../dem/demService';
 import { polylineDistanceMeters } from '../gis/polyline';
+import { TerrainCellOverlay } from '../routing/offTrailRoutingEngine';
 
 export const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
 export function validateCRS(crs: unknown, implicitWgs84 = false): void {
@@ -27,6 +28,25 @@ export function validateDem(value: unknown): DEMDatasetHeader {
   if (!Number.isFinite(d.nodataValue)||!Number.isFinite(d.resolutionMeters)||d.resolutionMeters<=0) throw new Error('DEM requires a finite NoData value and positive resolution in meters.');
   if (typeof d.dataset!=='string'||typeof d.source!=='string') throw new Error('DEM requires dataset and source metadata.');
   return d;
+}
+
+export interface TerrainCostSurfacePackage { version:1; dem:DEMDatasetHeader; overlays:TerrainCellOverlay[] }
+export function validateTerrainCostSurfacePackage(value:unknown):TerrainCostSurfacePackage {
+  const p=value as TerrainCostSurfacePackage;
+  if(!p||p.version!==1||!Array.isArray(p.overlays))throw new Error('Terrain package requires version 1, a DEM, and an overlays array.');
+  const dem=validateDem(p.dem);const {rows,cols}=dem.dimensions;
+  if(p.overlays.length>rows*cols)throw new Error('Terrain package has more overlays than DEM cells.');
+  const seen=new Set<string>();
+  const overlays=p.overlays.map((item,index)=>{
+    if(!item||!Number.isInteger(item.row)||!Number.isInteger(item.col)||item.row<0||item.col<0||item.row>=rows||item.col>=cols)throw new Error(`Overlay ${index} is outside DEM bounds.`);
+    const key=`${item.row}:${item.col}`;if(seen.has(key))throw new Error(`Overlay ${index} duplicates DEM cell ${key}.`);seen.add(key);
+    if(item.blocked!==undefined&&typeof item.blocked!=='boolean')throw new Error(`Overlay ${index} has an invalid blocked flag.`);
+    if(item.landCoverMultiplier!==undefined&&(!Number.isFinite(item.landCoverMultiplier)||item.landCoverMultiplier<1||item.landCoverMultiplier>100))throw new Error(`Overlay ${index} land-cover multiplier must be 1–100.`);
+    if(item.hazardPenalty!==undefined&&(!Number.isFinite(item.hazardPenalty)||item.hazardPenalty<0||item.hazardPenalty>1e9))throw new Error(`Overlay ${index} hazard penalty is invalid.`);
+    if(item.confidence!==undefined&&(!Number.isFinite(item.confidence)||item.confidence<0||item.confidence>1))throw new Error(`Overlay ${index} confidence must be 0–1.`);
+    return {...item};
+  });
+  return {version:1,dem,overlays};
 }
 export async function importGeoTiff(buffer:ArrayBuffer,name:string):Promise<DEMDatasetHeader> {
   if(buffer.byteLength>MAX_IMPORT_BYTES)throw new Error('GeoTIFF exceeds 32 MB. Crop the study region first.');

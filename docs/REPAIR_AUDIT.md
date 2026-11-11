@@ -61,4 +61,4 @@ This is a living implementation checklist. A checked item means code and an appl
 
 ## Baseline evidence
 
-The final advanced-package verification passes 9 files and 101 tests, TypeScript, Expo lint, and an iOS Expo export. Native Maestro/Appium execution is not claimed because this workstation has no compatible simulator runtime or device runner.
+The final advanced-package verification passes 9 files and 104 tests, TypeScript, Expo lint, and an iOS Expo export. This includes off-trail DEM-cell routing and hard-exclusion regression coverage. Native Maestro/Appium execution is not claimed because this workstation has no compatible simulator runtime or device runner.

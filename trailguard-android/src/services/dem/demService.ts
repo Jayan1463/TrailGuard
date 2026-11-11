@@ -44,6 +44,33 @@ export class DemService {
     this.dataset = dataset;
   }
 
+  /** Read-only raster access for the offline cost-surface router. */
+  public getDataset(): Readonly<DEMDatasetHeader> {
+    return this.dataset;
+  }
+
+  public gridCellToCoordinate(row: number, col: number): LatLngPoint {
+    const { rows, cols } = this.dataset.dimensions;
+    const { minLat, maxLat, minLon, maxLon } = this.dataset.bounds;
+    if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0 || row >= rows || col >= cols) {
+      throw new Error('DEM grid cell is outside raster bounds.');
+    }
+    return {
+      latitude: maxLat - (row / (rows - 1)) * (maxLat - minLat),
+      longitude: minLon + (col / (cols - 1)) * (maxLon - minLon),
+    };
+  }
+
+  public coordinateToGridCell(point: LatLngPoint): { row: number; col: number } | null {
+    if (!this.isPointInCoverage(point)) return null;
+    const { rows, cols } = this.dataset.dimensions;
+    const { minLat, maxLat, minLon, maxLon } = this.dataset.bounds;
+    return {
+      row: Math.max(0, Math.min(rows - 1, Math.round(((maxLat - point.latitude) / (maxLat - minLat)) * (rows - 1)))),
+      col: Math.max(0, Math.min(cols - 1, Math.round(((point.longitude - minLon) / (maxLon - minLon)) * (cols - 1)))),
+    };
+  }
+
   /**
    * Returns dataset metadata and spatial bounds
    */

@@ -14,6 +14,7 @@ The previously listed routing and mobile-delivery gaps are now implemented in `t
 - mobile-first terrain controls, provider selection, imported-network rendering, and draggable endpoints;
 - configurable satellite, contour, and hillshade providers, with public NASA/IGN defaults and attribution;
 - Maestro settings-flow coverage and an Appium W3C multi-touch gesture runner.
+- DEM-cell off-trail least-cost routing with hard NoData, blocked-cell, corner-cut, and maximum-grade exclusions plus portable constraint overlays.
 
 The native test flows are checked into the repository, but they still need to be executed on a configured simulator or physical device. This workstation has no installed iOS Simulator runtime, Maestro, or Appium server, so this document does not claim a native-device pass.
 
@@ -24,7 +25,7 @@ The native test flows are checked into the repository, but they still need to be
 3. **GeoTIFF scope:** imports accept north-up EPSG:4326 single-band elevation rasters. Projected, rotated, multi-band, and unsupported-compression rasters must be converted before import.
 4. **Provider coverage:** NASA Blue Marble is a low-resolution global context layer. The included IGN contour and hillshade layers are limited to the provider's published coverage; custom licensed tile URLs can be configured in `.env`.
 5. **Regional scale:** the spatial index avoids a full scan for nearby candidates, but very large national datasets still need tiling, streaming, and memory profiling on low-end phones.
-6. **Field validation:** algorithms are regression-tested with deterministic fixtures, not certified against every trail, GPS chipset, weather condition, or legal-access change.
+6. **Field validation:** the engine is geographically generic, but it can only reason over the imported evidence. A bare DEM does not identify cliffs, vegetation, water, access law, live weather, or recent hazards; those cells need authoritative overlays. Algorithms are regression-tested with deterministic fixtures, not certified against every terrain, GPS chipset, weather condition, or legal-access change.
 
 ## Safety limitations
 

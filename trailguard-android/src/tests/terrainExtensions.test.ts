@@ -1,8 +1,9 @@
 import { describe,it,expect,vi } from 'vitest';
 import { DemService } from '../services/dem/demService';
 import { TerrainRoutingEngine,DEFAULT_WEIGHT_PROFILES } from '../services/routing/terrainRoutingEngine';
+import { OffTrailRoutingEngine } from '../services/routing/offTrailRoutingEngine';
 import { SpatialIndex } from '../services/gis/SpatialIndex';
-import { importTrailText,validateDem,validateCRS,importGeoTiff } from '../services/import/dataImport';
+import { importTrailText,validateDem,validateCRS,importGeoTiff,validateTerrainCostSurfacePackage } from '../services/import/dataImport';
 import { TrailNetworkDataset,TrailSegment,RouteProfileType,RealRouteResult } from '../types/trail';
 import { initializeNavigationSession,processLocationUpdate } from '../services/navigation/navigationEngine';
 import { validateProvider,PUBLIC_MAP_PROVIDERS } from '../services/maps/providers';
@@ -41,6 +42,31 @@ describe('Segment snapping and objective correctness',()=>{
   expect(()=>validateTerrainSettings({...DEFAULT_TERRAIN_SETTINGS,weights:{...DEFAULT_WEIGHT_PROFILES.custom,distanceWeight:-1}})).toThrow();
   expect(()=>validateTerrainSettings({...DEFAULT_TERRAIN_SETTINGS,weights:Object.fromEntries(Object.keys(DEFAULT_WEIGHT_PROFILES.custom).map(k=>[k,0]))})).toThrow();
   await expect(saveTerrainSettings({...DEFAULT_TERRAIN_SETTINGS,profile:'fastest'})).resolves.toBeUndefined();
+  expect(validateTerrainSettings({version:1,profile:'auto',weights:DEFAULT_WEIGHT_PROFILES.custom})).toMatchObject({version:2,routingMode:'trail',maximumOffTrailSlopePercent:35});
+ });
+});
+describe('Routeless terrain cost surface',()=>{
+ const elevations=Array.from({length:7},(_,row)=>Array.from({length:7},(_,col)=>col===3&&row!==1?500:100));
+ const dataset={dataset:'Any-region DEM',source:'Fixture',crs:'EPSG:4326',bounds:{minLat:10,maxLat:10.006,minLon:76,maxLon:76.006},dimensions:{rows:7,cols:7},resolutionMeters:110,verticalAccuracyMeters:2,nodataValue:-9999,elevations};
+ const dem=new DemService(dataset);const source=dem.gridCellToCoordinate(3,0),destination=dem.gridCellToCoordinate(3,6);
+ const request={sourcePoint:source,destinationPoint:destination,sourceName:'A',destinationName:'B',mode:'trekking' as const,profile:'balanced' as const,maximumSlopePercent:30};
+ it('finds a least-cost corridor without any registered trail graph',()=>{
+  const result=new OffTrailRoutingEngine(dem).calculateRoute(request);
+  expect(result.success).toBe(true);expect(result.availableRoutes[0].surfaceBreakdown.roughPercent).toBe(100);
+  expect(result.availableRoutes[0].routeCoordinates.some(([lat])=>lat>10.004)).toBe(true);
+  expect(result.availableRoutes[0].warnings.join(' ')).toContain('not a verified trail');
+ });
+ it('blocks NoData, hazard exclusions and excessive grade instead of inventing a crossing',()=>{
+  expect(new OffTrailRoutingEngine(dem,[{row:1,col:3,blocked:true}]).calculateRoute(request).success).toBe(false);
+  const noData=new DemService({...dataset,elevations:elevations.map((row,r)=>row.map((v,c)=>c===3?-9999:v))});
+  expect(new OffTrailRoutingEngine(noData).calculateRoute(request).success).toBe(false);
+  expect(new OffTrailRoutingEngine(dem).calculateRoute({...request,maximumSlopePercent:4}).status).toBe('validation_error');
+ });
+ it('validates portable terrain constraints for arbitrary DEM regions',()=>{
+  const pack=validateTerrainCostSurfacePackage({version:1,dem:dataset,overlays:[{row:1,col:3,blocked:true,landCoverMultiplier:3,hazardPenalty:50,confidence:0.8}]});
+  expect(pack.overlays).toHaveLength(1);
+  expect(()=>validateTerrainCostSurfacePackage({version:1,dem:dataset,overlays:[{row:99,col:0}]})).toThrow();
+  expect(()=>validateTerrainCostSurfacePackage({version:1,dem:dataset,overlays:[{row:1,col:1,confidence:2}]})).toThrow();
  });
 });
 it('queries a regional spatial index without scanning 40,000 entries',()=>{

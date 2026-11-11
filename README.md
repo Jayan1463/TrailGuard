@@ -109,12 +109,12 @@ Set `EXPO_PUBLIC_API_URL` to the reachable API origin. A physical phone cannot u
 
 Executed from the current checkout:
 
-- Root `npm test`: **11 files, 140 tests passed**. The root Vitest discovery includes root, `mobile-app`, and `trailguard-android` test files.
+- Root `npm test`: **11 files, 143 tests passed**. The root Vitest discovery includes root, `mobile-app`, and `trailguard-android` test files.
 - Root `npm run build`: **passed**, 1,648 modules transformed; JavaScript bundle 381.83 kB before gzip and 112.38 kB gzip.
 - `mobile-app`: **25 tests passed** and `npx tsc --noEmit` passed.
 - `backend`: `npm run build` passed.
 - `frontend`: `npx tsc --noEmit` passed.
-- `trailguard-android`: package-local `npm test` passes **9 files and 101 tests**; `npm run typecheck`, `npm run lint -- --quiet`, and the iOS Expo export also pass.
+- `trailguard-android`: package-local `npm test` passes **9 files and 104 tests**; `npm run typecheck`, `npm run lint -- --quiet`, and the iOS Expo export also pass.
 
 ## Safety and accuracy boundaries
 

@@ -12,7 +12,7 @@ mobile-app: npx tsc --noEmit
 passed
 
 trailguard-android: npm test
-9 files, 101 tests passed
+9 files, 104 tests passed
 
 trailguard-android: npm run typecheck
 passed
@@ -27,7 +27,7 @@ trailguard-android: npx expo export --platform ios --clear
 passed; 2,745 modules bundled into a 6 MB Hermes bundle
 
 repository root: npm test
-11 files, 140 tests passed
+11 files, 143 tests passed
 
 repository root: npm run build
 passed; 1,648 modules transformed
@@ -53,6 +53,9 @@ The advanced standalone Rolldown failure was repaired by declaring the architect
 - A 40,000-entry spatial-index query and bounded visit count.
 - Projected navigation progress, arrival, intersection matching, and GPS-accuracy handling.
 - Map-provider validation and attribution requirements.
+- DEM-only off-trail routing without a trail graph, including barrier detours.
+- Hard NoData, hazard-block, maximum-grade, and diagonal-corner exclusions.
+- Portable arbitrary-region terrain-package validation.
 
 ## Performance observation
 

@@ -1,15 +1,18 @@
 # TRAILGUARD — Terrain-Aware Mobile Route Planning and Navigation
 
-> **Current status (11 November 2026):** upgraded to Expo SDK 58 for current iPhone Expo Go compatibility. Mode-aware segment snapping, terrain objectives and sliders, imports, spatial indexing, projected navigation, and configurable terrain map layers are implemented. Package-local verification passes 9 files/101 tests, TypeScript, Expo lint, dependency compatibility, and an iOS Expo export. This remains a research prototype—not certified navigation. See [`../docs/REPAIR_AUDIT.md`](../docs/REPAIR_AUDIT.md), [`../docs/TERRAIN_COST_MODEL.md`](../docs/TERRAIN_COST_MODEL.md), and [`../docs/REMAINING_LIMITATIONS.md`](../docs/REMAINING_LIMITATIONS.md).
+> **Current status (11 November 2026):** upgraded to Expo SDK 58 for current iPhone Expo Go compatibility. The app now has both registered-trail graph routing and DEM-cell off-trail least-cost routing. Mode-aware snapping, terrain objectives and sliders, portable terrain packages, spatial indexing, projected navigation, and configurable terrain map layers are implemented. Package-local verification passes 9 files/104 tests, TypeScript, Expo lint, dependency compatibility, and an iOS Expo export. This remains a research prototype—not certified navigation. See [`../docs/REPAIR_AUDIT.md`](../docs/REPAIR_AUDIT.md), [`../docs/TERRAIN_COST_MODEL.md`](../docs/TERRAIN_COST_MODEL.md), and [`../docs/REMAINING_LIMITATIONS.md`](../docs/REMAINING_LIMITATIONS.md).
 
 **TRAILGUARD** is an iOS and Android application built with React Native, Expo, and TypeScript. It combines worldwide OSRM routing with a bundled/importable terrain graph, DEM-aware optimization, physical GPS navigation, and a mobile-first map interface.
 
 ## Advanced terrain capabilities
 
 - Closest-point snapping to eligible trail segments with correct one-way splitting.
+- A separate off-trail A* cost-surface engine that traverses valid DEM cells without a trail graph or road-routing fallback.
+- Eight-directional terrain movement with diagonal corner-cut prevention, NoData/blocked-cell exclusion, mode-aware hard grade limits, ascent/descent, Tobler time, roughness, hazard, and confidence costs.
 - Shortest, balanced, easiest, fastest, minimum-ascent, minimum-steepness, vehicle, and custom objectives.
 - Persisted mobile sliders for distance, ascent, descent, steepness, surface, and track-grade preferences.
 - GPX and GeoJSON trail import plus JSON DEM and constrained EPSG:4326 GeoTIFF elevation import.
+- Portable versioned terrain-package JSON containing a DEM plus sparse blocked, land-cover resistance, hazard, and confidence overlays.
 - Spatially indexed candidate lookup for imported regional datasets.
 - Projected navigation progress with GPS accuracy, heading, continuity, arrival, and intersection handling.
 - Attributed NASA satellite context and IGN terrain overlays, plus optional configured licensed tile URLs.
@@ -145,6 +148,25 @@ npx expo start --tunnel --clear
 
 The terminal must stay open while the app is running. Grant location permission when prompted. Both commands launch the SDK 58 advanced package described in this README.
 
+## Off-trail routing
+
+Open **Terrain tools**, choose **Off-trail terrain**, select a hard maximum slope, save, and choose endpoints inside the active DEM. This mode does not snap to a registered trail and never falls back to OSRM. Cells with missing elevation, imported `blocked` constraints, or grades above the selected limit are excluded. If no valid corridor remains, route calculation fails instead of drawing a straight line.
+
+For any region, import either a north-up EPSG:4326 DEM or a versioned terrain package:
+
+```json
+{
+  "version": 1,
+  "dem": { "dataset": "Regional DTM", "source": "Authority", "crs": "EPSG:4326", "bounds": {}, "dimensions": {}, "resolutionMeters": 10, "verticalAccuracyMeters": 2, "nodataValue": -9999, "elevations": [] },
+  "overlays": [
+    { "row": 120, "col": 88, "blocked": true, "confidence": 1 },
+    { "row": 121, "col": 88, "landCoverMultiplier": 3, "hazardPenalty": 5000, "confidence": 0.8 }
+  ]
+}
+```
+
+`landCoverMultiplier` is 1–100, `hazardPenalty` is non-negative, and `confidence` is 0–1. A bare DEM can calculate a slope-aware corridor, but field use requires authoritative obstacle, access, land-cover, closure, and hazard overlays. The route is always labeled as algorithmically generated and unverified.
+
 ## Verification commands
 
 ```bash
@@ -155,6 +177,6 @@ npx expo install --check
 npx expo export --platform ios --output-dir /tmp/trailguard-ios --clear
 ```
 
-The automated suite contains 101 tests covering route objectives, directed splitting, DEM behavior, imports/CRS validation, the spatial index, providers, navigation projection, and existing worldwide routing behavior.
+The automated suite contains 104 tests covering route objectives, directed splitting, off-trail cost surfaces and hard exclusions, DEM behavior, imports/CRS validation, the spatial index, providers, navigation projection, and existing worldwide routing behavior.
 
 For native interaction automation, install Maestro or run an Appium server/device first, then use `npm run test:native:settings` or `npm run test:native:gestures`. These device tests are authored but were not executed on this workstation because no simulator/device runner is installed.
