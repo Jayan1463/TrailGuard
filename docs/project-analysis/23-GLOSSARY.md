@@ -1,0 +1,29 @@
+# Glossary
+
+- **A\***: Best-first shortest-path search ordered by known cost plus heuristic estimate.
+- **Admissible heuristic**: An estimate that never exceeds the true remaining minimum cost.
+- **Adjacency list**: Per-node list of outgoing graph edges.
+- **AsyncStorage**: Persistent key/value storage used by React Native applications.
+- **Cost map**: Numeric traversal objective over graph edges, potentially combining distance, slope, safety, and surface.
+- **DEM**: Digital Elevation Model; a grid of terrain elevations.
+- **Dijkstra's algorithm**: Shortest-path algorithm for non-negative edge weights without a heuristic.
+- **Edge relaxation**: Updating a node's best cost when a cheaper predecessor path is found.
+- **Expo Go / SDK**: Expo's generic native client and the matching framework release expected by a project.
+- **Facelet**: One colored sticker position in a Rubik's Cube representation.
+- **GeoJSON**: JSON standard for geographic geometry/features.
+- **GPX**: XML format commonly used for GPS routes/tracks.
+- **Haversine formula**: Great-circle distance calculation for two latitude/longitude coordinates.
+- **JWT**: Signed JSON Web Token used here for bearer authentication.
+- **Map matching**: Aligning noisy GPS observations to likely route/network segments.
+- **Nominatim / Photon**: OpenStreetMap-derived geocoding/search services.
+- **OSM**: OpenStreetMap geographic data.
+- **OSRM**: Open Source Routing Machine and its route API.
+- **Polyline**: Ordered coordinate sequence representing a path.
+- **Projection fraction (`t`)**: Clamped position of a closest point along a line segment from 0 to 1.
+- **React Context**: React mechanism for sharing state/functions across a component subtree.
+- **Route reconstruction**: Following predecessor links from destination to source and reversing the result.
+- **SDK 57/58**: Distinct Expo platform generations; Expo Go compatibility must match.
+- **Singmaster notation**: Standard cube move notation such as `R`, `U'`, and `F2`.
+- **Snapping**: Mapping an arbitrary coordinate to a graph node or point on an edge.
+- **Tobler hiking function**: Empirical walking-speed estimate based on slope.
+- **WebView bridge**: Message channel between React Native and embedded browser JavaScript.
