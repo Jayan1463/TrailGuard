@@ -31,5 +31,8 @@
     "web": "expo start --web",
     "test": "vitest run"
   },
-  "private": true
+  "private": true,
+  "optionalDependencies": {
+    "@rolldown/binding-darwin-arm64": "1.2.13"
+  }
 }

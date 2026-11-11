@@ -3,12 +3,12 @@ import { View, Text, TextInput, StyleSheet, Modal, Pressable, KeyboardAvoidingVi
 import { X, Check, Compass, MapPin } from 'lucide-react-native';
 import { ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../theme/ThemeContext';
-import { LatLngPoint } from '../../types/trail';
+import { LatLngPoint, RouteSelectionTarget } from '../../types/trail';
 
 interface CoordinateInputModalProps {
   visible: boolean;
   onClose: () => void;
-  onApplyCoordinate: (point: LatLngPoint, target: 'source' | 'destination') => void;
+  onApplyCoordinate: (point: LatLngPoint, target: RouteSelectionTarget) => void;
 }
 
 const presets = [
@@ -22,7 +22,7 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({ visi
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [latText, setLatText] = useState('46.5385');
   const [lngText, setLngText] = useState('8.4182');
-  const [target, setTarget] = useState<'source' | 'destination'>('source');
+  const [target, setTarget] = useState<RouteSelectionTarget>('source');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleApply = () => {
@@ -65,12 +65,12 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({ visi
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             <Text style={styles.label}>Set as</Text>
             <View style={styles.segmentedControl}>
-              {(['source', 'destination'] as const).map((value) => {
+              {(['source', 'waypoint', 'destination'] as const).map((value) => {
                 const selected = target === value;
                 return (
                   <Pressable key={value} onPress={() => setTarget(value)} style={[styles.segment, selected && styles.segmentActive]} accessibilityRole="radio" accessibilityState={{ selected }}>
                     <MapPin size={15} color={selected ? '#ffffff' : value === 'source' ? colors.forest700 : colors.dangerRed} />
-                    <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>{value === 'source' ? 'Start point' : 'Destination'}</Text>
+                    <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>{value === 'source' ? 'Start' : value === 'destination' ? 'Destination' : 'Waypoint'}</Text>
                   </Pressable>
                 );
               })}

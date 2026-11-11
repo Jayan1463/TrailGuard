@@ -23,11 +23,13 @@ interface InteractiveMapProps {
   userLocation: LatLngPoint | null;
   sourcePoint: LatLngPoint | null;
   destinationPoint: LatLngPoint | null;
+  waypoints: LatLngPoint[];
   routeResult: RouteResult | null;
   onMapTap: (coordinate: LatLngPoint) => void;
   onSelectNode: (node: TrailNode, target: 'source' | 'destination') => void;
   onDragSource?: (coordinate: LatLngPoint) => void;
   onDragDestination?: (coordinate: LatLngPoint) => void;
+  onDragWaypoint?: (index: number, coordinate: LatLngPoint) => void;
   mapRef: React.RefObject<MapView | null>;
 }
 
@@ -37,11 +39,13 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   userLocation,
   sourcePoint,
   destinationPoint,
+  waypoints,
   routeResult,
   onMapTap,
   onSelectNode,
   onDragSource,
   onDragDestination,
+  onDragWaypoint,
   mapRef,
 }) => {
   const { colors, resolvedMode } = useTheme();
@@ -180,6 +184,30 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           </>
         )}
 
+        {waypoints.map((waypoint, index) => {
+          const snapped = routeResult?.waypointSnaps?.[index]?.snappedPoint;
+          const accessDistance = snapped ? haversineDistanceMeters(waypoint.latitude, waypoint.longitude, snapped.latitude, snapped.longitude) : 0;
+          return (
+            <React.Fragment key={`waypoint-${index}`}>
+              {snapped && accessDistance > 2 && (
+                <Polyline coordinates={[waypoint, snapped]} strokeColor={colors.warningAmber} strokeWidth={3} lineDashPattern={[5, 5]} zIndex={12} />
+              )}
+              {snapped && accessDistance > 2 && (
+                <Marker coordinate={snapped} anchor={{ x: 0.5, y: 0.5 }} zIndex={20}><View style={[styles.snapDot, { borderColor: colors.warningAmber }]} /></Marker>
+              )}
+              <Marker
+                coordinate={waypoint}
+                draggable
+                onDragEnd={(event) => onDragWaypoint?.(index, event.nativeEvent.coordinate)}
+                anchor={{ x: 0.5, y: 0.5 }}
+                zIndex={29}
+              >
+                <View style={styles.waypointPin}><Text style={styles.pinText}>{index + 1}</Text></View>
+              </Marker>
+            </React.Fragment>
+          );
+        })}
+
         {/* 3. Trail Nodes Markers */}
         {nodes.map((node) => {
           let nodeBg = colors.navy700;
@@ -300,6 +328,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  waypointPin: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.warningAmber, borderWidth: 2, borderColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   snapDot: {
     width: 14,
     height: 14,

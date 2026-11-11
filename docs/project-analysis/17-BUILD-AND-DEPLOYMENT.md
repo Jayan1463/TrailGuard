@@ -34,7 +34,7 @@ npm install
 npm start
 ```
 
-Its SDK differs from the latest iOS Expo Go described by the original incompatibility screenshot, so use a compatible development build/simulator or upgrade deliberately. The package-local test toolchain currently needs its missing optional Rolldown WASM binding repaired by a clean dependency installation.
+Its SDK differs from the latest iOS Expo Go described by the original incompatibility screenshot, so use a compatible development build/simulator or upgrade deliberately. The package-local test toolchain is repaired on macOS ARM64 by the explicit matching optional Rolldown binding.
 
 ## Cube API
 

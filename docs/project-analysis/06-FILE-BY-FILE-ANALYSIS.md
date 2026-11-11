@@ -23,7 +23,7 @@ This catalog covers hand-maintained runtime, configuration, test, data, and docu
 
 - `App.tsx` supplies theme/navigation and selects the active screen; `index.ts` registers Expo.
 - `src/screens/` contains Home, Map, Trail Network, Offline Maps, Safety Centre, Saved Routes, and Settings screens.
-- `src/components/map/` contains native map rendering and controls; `routing/` contains source/destination selection and the route sheet; `search/` performs location lookup; `common/` contains header, permission, coordinate, and feature-status UI.
+- `src/components/map/` contains native map rendering and controls; `routing/` contains endpoint/ordered-waypoint selection, snap policy, and the route sheet; `search/` performs location lookup with stale-result suppression; `common/` contains header, permission, coordinate, and feature-status UI.
 - `src/components/widgets/` contains dashboard/safety cards. Several represent planned or simulated capabilities; presence of a component is not proof of a native integration.
 - `src/services/graph/`, `routing/`, and `gis/` implement segment-aware route calculation over the bundled network.
 - `src/services/{location,geocoding,storage,export}/` wrap Expo Location, remote geocoding, AsyncStorage, and Share/export behavior.

@@ -234,7 +234,11 @@ export class DemService {
       const segDist = this.calculateDistanceMeters(p1, p2);
       if (segDist <= 0) continue;
 
-      const steps = Math.max(1, Math.round(segDist / stepDistanceMeters));
+      const safeStepMeters = Number.isFinite(stepDistanceMeters) && stepDistanceMeters > 0
+        ? Math.max(this.dataset.resolutionMeters, stepDistanceMeters)
+        : this.dataset.resolutionMeters;
+      // ceil guarantees the requested maximum spacing is never exceeded.
+      const steps = Math.max(1, Math.ceil(segDist / safeStepMeters));
       for (let s = 1; s <= steps; s++) {
         const t = s / steps;
         const interpLat = p1.latitude + t * (p2.latitude - p1.latitude);
@@ -250,6 +254,7 @@ export class DemService {
     // Step 2: Query elevations for all sample points
     let pointsInsideCoverage = 0;
     const profilePoints: ElevationProfilePoint[] = [];
+    const profileSampleIndexes: number[] = [];
 
     for (let i = 0; i < samplePoints.length; i++) {
       const pt = samplePoints[i];
@@ -262,6 +267,7 @@ export class DemService {
           elevationMeters: res.elevationMeters,
           coordinate: pt,
         });
+        profileSampleIndexes.push(i);
       }
     }
 
@@ -303,6 +309,8 @@ export class DemService {
 
       if (i > 0) {
         const prev = profilePoints[i - 1];
+        // Do not bridge a NoData/out-of-bounds gap and call it measured terrain.
+        if (profileSampleIndexes[i] !== profileSampleIndexes[i - 1] + 1) continue;
         const dElev = curr.elevationMeters - prev.elevationMeters;
         const dDist = Math.max(1, curr.distanceMeters - prev.distanceMeters);
 

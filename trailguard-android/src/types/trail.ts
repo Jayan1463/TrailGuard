@@ -100,6 +100,8 @@ export interface RouteResult {
   steps: RouteStep[];
   totalDistanceMeters: number;
   totalDistanceKm: number;
+  totalOptimizationCost?: number;
+  optimizationCostUnit?: 'meters' | 'weighted_meters';
   estimatedDurationMinutes: number;
   walkingSpeedKmH: number;
   /** Ordered continuous route coordinates [lat, lng] */
@@ -170,6 +172,8 @@ export interface TerrainRouteChoice {
   mode: TerrainTransportationMode;
   totalDistanceMeters: number;
   totalDistanceKm: number;
+  totalOptimizationCost: number;
+  optimizationCostUnit: 'weighted_meters';
   estimatedDurationMinutes: number;
   elevationGainMeters: number;
   elevationLossMeters: number;
@@ -274,6 +278,7 @@ export interface NavigationSessionState {
   isRerouting: boolean;
   lastKnownHeading?: number;
   lastKnownSpeedMs?: number;
+  consecutiveOffRouteSamples?: number;
 }
 
 export interface FutureFeatureItem {

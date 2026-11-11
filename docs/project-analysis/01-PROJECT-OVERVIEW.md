@@ -44,7 +44,7 @@ The Cube system accepts credentials, scrambles, cube states, timed solves, tutor
 
 Implemented: route engines, map display, route export, local persistence, GPS permission/current position, Cube API/client flows, advanced DEM and navigation utilities.
 
-Partial: advanced TrailGuard public-service routing profiles; the public OSRM demo server may not provide genuinely distinct foot/bike datasets. Cube arbitrary facelet solving is synthetic. Advanced Android local package testing has an optional-binding installation defect.
+Partial: advanced TrailGuard public-service routing profiles; the public OSRM demo server may not provide genuinely distinct foot/bike datasets. Cube arbitrary facelet solving is synthetic. Advanced Android package-local tests now pass after its architecture binding repair.
 
 Planned/display-only: mobile emergency/BLE/satellite/control-centre modules, production offline raster packs, certified live hazard feeds, cloud sync, background safety tracking.
 

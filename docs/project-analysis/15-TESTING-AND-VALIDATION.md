@@ -6,17 +6,17 @@ Commands were executed from the current checkout:
 
 | Scope | Command | Result |
 |---|---|---|
-| All root-discovered Vitest suites | `npx vitest run --reporter=verbose` | **117 tests passed** across 10 files |
+| All root-discovered Vitest suites | `npm test` | **126 tests passed** across 10 files |
 | Root web | `npm test` | Passed |
 | Root web production build | `npm run build` | Passed; 1,648 modules transformed |
-| TrailGuard Mobile | package test command | **20 tests passed** |
+| TrailGuard Mobile | package test command | **25 tests passed** |
 | TrailGuard Mobile | TypeScript no-emit check | Passed |
 | Cube API | `npm run build` in `backend` | Passed |
 | Cube Expo client | TypeScript no-emit check | Passed |
-| Advanced TrailGuard | package-local test command | Failed before discovery because local optional `@rolldown/binding-wasm32-wasi` was missing |
-| Advanced TrailGuard suites via root Vitest | included in 117-test run | All eight suite files passed |
+| Advanced TrailGuard | package-local `npm test` | **87 tests passed** across eight files after binding repair |
+| Advanced TrailGuard | TypeScript no-emit check | Passed |
 
-The root Vite build reported approximately 380.32 kB JavaScript (112.07 kB gzip) in its primary bundle. These numbers are build observations, not runtime performance benchmarks.
+The root Vite build reported approximately 381.83 kB JavaScript (112.38 kB gzip) in its primary bundle. These numbers are build observations, not runtime performance benchmarks.
 
 ## What is covered
 
@@ -46,4 +46,4 @@ The root Vite build reported approximately 380.32 kB JavaScript (112.07 kB gzip)
 
 ## Reproduction note
 
-The advanced package-local runner failure is a dependency-installation problem, not a failing assertion. Reinstalling its lockfile dependencies on the target architecture should restore local discovery; until then, the root-run evidence demonstrates the suite source passes under the root toolchain but does not certify the package's standalone installation.
+The prior advanced package-local failure came from a missing architecture-specific optional dependency. The matching macOS ARM64 binding is now explicit in that package and its own runner passes. Other architectures should install their lockfile-resolved optional binding rather than reuse a foreign `node_modules` directory.

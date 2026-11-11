@@ -1,5 +1,7 @@
 # TRAILGUARD — Mobile Location, Route Planning and Navigation App
 
+> **Repair status (11 November 2026):** weighted terrain A* now uses a proved per-request lower-bound heuristic and agrees with Dijkstra in regression tests; unavailable/directed edges are honored; reverse geometry and gain/loss are direction-correct; terrain cost requires complete DEM samples; and off-route warnings require accuracy-aware consecutive observations. Package-local tests pass 87/87. This remains a geographically bounded research prototype—not certified navigation. See [`../docs/REPAIR_AUDIT.md`](../docs/REPAIR_AUDIT.md), [`../docs/TERRAIN_COST_MODEL.md`](../docs/TERRAIN_COST_MODEL.md), and [`../docs/REMAINING_LIMITATIONS.md`](../docs/REMAINING_LIMITATIONS.md).
+
 **TRAILGUARD** is a genuine Android mobile application built with React Native, Expo, and TypeScript. It provides accurate physical GPS device location detection, worldwide source and destination selection, real road and pedestrian route calculation via the Open Source Routing Machine (OSRM), a Google Maps-like active navigation HUD, and an informational roadmap showcase of 10 upcoming safety features explicitly labeled **“Will be implemented later.”**
 
 ---

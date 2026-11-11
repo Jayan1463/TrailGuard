@@ -29,7 +29,7 @@
 - GeoTIFF 3.0.5 is declared for raster research workflows; runtime uses generated JSON through `demService`.
 - AsyncStorage, Expo Location, Safe Area, Lucide, SVG.
 - `@expo/ngrok` is development-only tunnel support.
-- Vitest 5; local installation currently lacks an optional Rolldown binding.
+- Vitest 5; the macOS ARM64 Rolldown binding is pinned as an optional package dependency so package-local tests start reliably on the current machine without making it mandatory on other platforms.
 
 ## Cube API
 

@@ -4,6 +4,7 @@
 
 import { TrailGraph, GraphEdge } from '../graph/TrailGraph';
 import { RouteResult, RouteStep, TrailNode, TrailSegment } from '../../types/trail';
+import { haversineDistanceMeters } from '../gis/haversine';
 
 export interface PredecessorInfo {
   predecessorNodeId: string;
@@ -80,6 +81,26 @@ export function reconstructRoute(
       stepCoords = [...stepCoords].reverse();
     }
 
+    const first = stepCoords[0];
+    const last = stepCoords[stepCoords.length - 1];
+    const endpointMismatch = !first || !last ||
+      haversineDistanceMeters(fromNode.lat, fromNode.lng, first[0], first[1]) > 5 ||
+      haversineDistanceMeters(toNode.lat, toNode.lng, last[0], last[1]) > 5;
+    if (endpointMismatch) {
+      return {
+        success: false,
+        status: 'validation_error',
+        message: `Route geometry for segment "${edge.segment.id}" is not contiguous with its graph endpoints.`,
+        algorithm,
+        pathNodeIds: [], pathNodes: [], pathSegments: [], steps: [],
+        totalDistanceMeters: 0, totalDistanceKm: 0,
+        totalOptimizationCost: 0, optimizationCostUnit: 'meters',
+        estimatedDurationMinutes: 0, walkingSpeedKmH,
+        routeCoordinates: [],
+        statistics: { executionTimeMs, nodesEvaluated, queueOperations },
+      };
+    }
+
     steps.push({
       segmentId: edge.segment.id,
       segmentName: edge.segment.name,
@@ -100,8 +121,26 @@ export function reconstructRoute(
         Math.abs(firstNew[0] - lastExisting[0]) < 1e-6 &&
         Math.abs(firstNew[1] - lastExisting[1]) < 1e-6;
 
-      const coordsToAdd = isDuplicate ? stepCoords.slice(1) : stepCoords;
-      continuousCoords.push(...coordsToAdd);
+      if (!isDuplicate) {
+        return {
+          success: false,
+          status: 'validation_error',
+          message: `Route geometry is disconnected before segment "${edge.segment.id}".`,
+          algorithm,
+          pathNodeIds: [], pathNodes: [], pathSegments: [], steps: [],
+          totalDistanceMeters: 0, totalDistanceKm: 0,
+          totalOptimizationCost: 0, optimizationCostUnit: 'meters',
+          estimatedDurationMinutes: 0, walkingSpeedKmH,
+          routeCoordinates: [],
+          statistics: { executionTimeMs, nodesEvaluated, queueOperations },
+        };
+      }
+      for (const coordinate of stepCoords.slice(1)) {
+        const previous = continuousCoords[continuousCoords.length - 1];
+        if (!previous || Math.abs(previous[0] - coordinate[0]) >= 1e-9 || Math.abs(previous[1] - coordinate[1]) >= 1e-9) {
+          continuousCoords.push(coordinate);
+        }
+      }
     }
   }
 
@@ -120,6 +159,8 @@ export function reconstructRoute(
     steps,
     totalDistanceMeters,
     totalDistanceKm,
+    totalOptimizationCost: totalDistanceMeters,
+    optimizationCostUnit: 'meters',
     estimatedDurationMinutes,
     walkingSpeedKmH: safeWalkingSpeedKmH,
     routeCoordinates: continuousCoords,

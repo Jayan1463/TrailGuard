@@ -147,6 +147,34 @@ describe('TRAILGUARD: Terrain-Aware Routing Engine', () => {
   });
 
   describe('Scenario 7 & 8: Multiple Alternative Route Choices (Shortest, Easiest, Balanced)', () => {
+    it('keeps weighted A* optimal by agreeing with zero-heuristic Dijkstra', () => {
+      for (const profileType of ['shortest', 'easiest', 'balanced'] as const) {
+        const comparison = terrainRoutingEngine.compareProfileAlgorithms({
+          sourcePoint: lesHouchesTrailhead,
+          destinationPoint: bossonsAlpineHub,
+          mode: 'trekking',
+          profileType,
+        });
+        expect(comparison).not.toBeNull();
+        expect(comparison!.astarCost).toBeCloseTo(comparison!.dijkstraCost, 8);
+      }
+    });
+
+    it('emits route geometry in traversal order with finite separate costs', () => {
+      const result = terrainRoutingEngine.calculateMultiChoiceRoutes({
+        sourcePoint: bossonsAlpineHub,
+        destinationPoint: lesHouchesTrailhead,
+        mode: 'trekking',
+      });
+      expect(result.success).toBe(true);
+      for (const route of result.availableRoutes) {
+        expect(Number.isFinite(route.totalOptimizationCost)).toBe(true);
+        expect(route.totalOptimizationCost).toBeGreaterThan(0);
+        expect(route.optimizationCostUnit).toBe('weighted_meters');
+        expect(route.routeCoordinates[0][0]).toBeCloseTo(route.snappedSourcePoint!.latitude, 5);
+        expect(route.routeCoordinates.at(-1)![0]).toBeCloseTo(route.snappedDestinationPoint!.latitude, 5);
+      }
+    });
     it('calculates multiple alternative routes with different cost trade-offs', () => {
       const result = terrainRoutingEngine.calculateMultiChoiceRoutes({
         sourcePoint: lesHouchesTrailhead,

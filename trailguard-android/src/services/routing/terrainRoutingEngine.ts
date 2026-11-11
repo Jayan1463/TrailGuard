@@ -55,10 +55,10 @@ export const DEFAULT_WEIGHT_PROFILES: Record<RouteProfileType, TerrainRoutingWei
   // Shortest: purely minimizes distance subject to valid access restrictions
   shortest: {
     distanceWeight: 1.0,
-    slopeAscentWeight: 0.1,
-    slopeDescentWeight: 0.05,
-    surfaceRoughnessWeight: 0.05,
-    vehicleTrackGradeWeight: 0.1,
+    slopeAscentWeight: 0,
+    slopeDescentWeight: 0,
+    surfaceRoughnessWeight: 0,
+    vehicleTrackGradeWeight: 0,
   },
   // Easiest: heavily penalizes vertical climbs, steep descents, and rugged scree
   easiest: {
@@ -90,6 +90,32 @@ export class TerrainRoutingEngine {
   private dataset: TrailNetworkDataset;
   private nodeMap: Map<string, TrailNode> = new Map();
   private adjacencyList: Map<string, Array<{ targetId: string; segment: TrailSegment }>> = new Map();
+  private terrainProfileCache = new Map<string, { gain: number; loss: number; maxSlopePercent: number; averageSlopePercent: number } | null>();
+
+  private getDirectionalElevation(segment: TrailSegment, node: TrailNode): number | null {
+    if (Number.isFinite(node.elevationMeters)) return node.elevationMeters!;
+    if (node.id === segment.startNodeId && Number.isFinite(segment.startElevationMeters)) return segment.startElevationMeters!;
+    if (node.id === segment.endNodeId && Number.isFinite(segment.endElevationMeters)) return segment.endElevationMeters!;
+    return null;
+  }
+
+  private getDirectionalTerrain(segment: TrailSegment, fromNode: TrailNode, toNode: TrailNode) {
+    const key = `${segment.id}:${fromNode.id}->${toNode.id}`;
+    if (this.terrainProfileCache.has(key)) return this.terrainProfileCache.get(key)!;
+    const forward = segment.startNodeId === fromNode.id;
+    const coordinates = forward ? segment.coordinates : [...segment.coordinates].reverse();
+    const summary = demService.generateRouteProfile(coordinates, 30);
+    const result = summary.hasCoverage && summary.coveragePercent === 100 && summary.profilePoints.length >= 2
+      ? {
+          gain: summary.elevationGainMeters,
+          loss: summary.elevationLossMeters,
+          maxSlopePercent: summary.maxSlopePercent,
+          averageSlopePercent: summary.averageSlopePercent,
+        }
+      : null;
+    this.terrainProfileCache.set(key, result);
+    return result;
+  }
 
   constructor(dataset: TrailNetworkDataset = alpineDataset) {
     this.dataset = dataset;
@@ -106,10 +132,16 @@ export class TerrainRoutingEngine {
       if (!this.nodeMap.has(seg.startNodeId) || !this.nodeMap.has(seg.endNodeId)) {
         continue;
       }
+      if ((seg.status ?? 'open') !== 'open' || !Number.isFinite(seg.distanceMeters) || seg.distanceMeters <= 0) {
+        continue;
+      }
       // Add forward edge
       this.adjacencyList.get(seg.startNodeId)!.push({ targetId: seg.endNodeId, segment: seg });
-      // Add reverse edge
-      this.adjacencyList.get(seg.endNodeId)!.push({ targetId: seg.startNodeId, segment: seg });
+      // OSM ways without an explicit oneway tag are bidirectional. A declared
+      // false value is authoritative and must not be reversed.
+      if (seg.bidirectional !== false) {
+        this.adjacencyList.get(seg.endNodeId)!.push({ targetId: seg.startNodeId, segment: seg });
+      }
     }
   }
 
@@ -165,11 +197,14 @@ export class TerrainRoutingEngine {
     }
 
     const d = segment.distanceMeters;
-    const fromElev = fromNode.elevationMeters ?? 1000;
-    const toElev = toNode.elevationMeters ?? 1000;
+    const fromElev = this.getDirectionalElevation(segment, fromNode);
+    const toElev = this.getDirectionalElevation(segment, toNode);
+    if (fromElev === null || toElev === null) return false;
     const elevDiff = toElev - fromElev;
     const slope = d > 0 ? elevDiff / d : 0;
-    const absSlope = Math.abs(slope);
+    const absSlope = Number.isFinite(segment.slopePercent)
+      ? Math.abs(segment.slopePercent!) / 100
+      : Math.abs(slope);
     const surf = (segment.surface || 'ground').toLowerCase();
     const hw = (segment.highway || '').toLowerCase();
     const tracktype = (segment.tracktype || '').toLowerCase();
@@ -265,11 +300,12 @@ export class TerrainRoutingEngine {
     mode: TerrainTransportationMode
   ): number {
     const d = segment.distanceMeters;
-    if (d <= 0) return 0;
+    if (!Number.isFinite(d) || d <= 0) return Infinity;
     const dKm = d / 1000;
 
-    const fromElev = fromNode.elevationMeters ?? segment.startElevationMeters ?? 1000;
-    const toElev = toNode.elevationMeters ?? segment.endElevationMeters ?? 1000;
+    const fromElev = this.getDirectionalElevation(segment, fromNode);
+    const toElev = this.getDirectionalElevation(segment, toNode);
+    if (fromElev === null || toElev === null) return Infinity;
     const elevDiff = toElev - fromElev;
     const slope = elevDiff / d; // Gradient: positive for climb, negative for descent
 
@@ -374,26 +410,29 @@ export class TerrainRoutingEngine {
     }
 
     const d = segment.distanceMeters;
-    if (d <= 0) return 0;
-
-    const fromElev = fromNode.elevationMeters ?? 1000;
-    const toElev = toNode.elevationMeters ?? 1000;
-    const elevDiff = toElev - fromElev;
-    const slope = elevDiff / d;
-    const absSlope = Math.abs(slope);
+    if (!Number.isFinite(d) || d <= 0) return Infinity;
+    const weightValues = Object.values(weights);
+    if (weightValues.some((value) => !Number.isFinite(value) || value < 0) || weightValues.every((value) => value === 0)) return Infinity;
+    const terrain = this.getDirectionalTerrain(segment, fromNode, toNode);
+    if (!terrain) return Infinity;
+    const slope = (terrain.gain - terrain.loss) / d;
+    const absSlope = terrain.maxSlopePercent / 100;
 
     // 2. Surface Multiplier
     const surf = (segment.surface || 'ground').toLowerCase();
-    let surfMult = 1.0;
+    let surfacePenaltyFactor = 0;
     if (surf === 'asphalt' || surf === 'paved') {
-      // Hikers penalize pavement; vehicles prefer it
-      surfMult = mode === 'trekking' ? 1.3 : 0.85;
+      surfacePenaltyFactor = mode === 'trekking' ? 0.3 : 0;
     } else if (surf === 'gravel' || surf === 'fine_gravel') {
-      surfMult = 1.05;
+      surfacePenaltyFactor = 0.05;
     } else if (surf === 'ground' || surf === 'dirt' || surf === 'earth') {
-      surfMult = mode === 'jeep' ? 1.35 : 1.0;
+      surfacePenaltyFactor = mode === 'jeep' ? 0.35 : 0.1;
     } else if (surf === 'rock' || surf === 'scree') {
-      surfMult = mode === 'jeep' ? Infinity : mode === 'mountainBike' ? 2.4 : 1.6;
+      if (mode === 'jeep') return Infinity;
+      surfacePenaltyFactor = mode === 'mountainBike' ? 1.4 : 0.6;
+    } else {
+      // Unknown surface is uncertainty, never an ideal zero-penalty surface.
+      surfacePenaltyFactor = 0.25;
     }
 
     // 3. Slope Penalty Function
@@ -401,15 +440,15 @@ export class TerrainRoutingEngine {
     if (mode === 'trekking') {
       if (slope > 0) {
         // Climbing effort increases quadratically with slope
-        slopePenalty = d * weights.slopeAscentWeight * Math.pow(slope, 1.7) * 4.0;
+        slopePenalty = terrain.gain * weights.slopeAscentWeight + terrain.loss * weights.slopeDescentWeight + d * weights.slopeAscentWeight * Math.pow(absSlope, 1.7);
       } else {
         // Steep descents (>15%) stress knees and require careful footing
-        slopePenalty = d * weights.slopeDescentWeight * Math.pow(absSlope, 1.4) * 2.2;
+        slopePenalty = terrain.gain * weights.slopeAscentWeight + terrain.loss * weights.slopeDescentWeight + d * weights.slopeDescentWeight * Math.pow(absSlope, 1.4);
       }
     } else if (mode === 'jeep') {
       slopePenalty = d * weights.slopeAscentWeight * Math.pow(absSlope, 1.5) * 5.0;
       if (segment.tracktype === 'grade3') {
-        surfMult *= 1.8;
+        surfacePenaltyFactor += 0.8;
       }
     } else if (mode === 'motorcycle') {
       slopePenalty = d * weights.slopeAscentWeight * Math.pow(absSlope, 1.6) * 3.5;
@@ -431,12 +470,13 @@ export class TerrainRoutingEngine {
       else if (segment.tracktype === 'grade3') trackPenalty = d * 0.7 * weights.vehicleTrackGradeWeight;
     }
 
-    return (
+    const cost = (
       d * weights.distanceWeight +
       slopePenalty +
-      d * (surfMult - 1.0) * weights.surfaceRoughnessWeight +
+      d * surfacePenaltyFactor * weights.surfaceRoughnessWeight +
       trackPenalty
     );
+    return Number.isFinite(cost) && cost > 0 ? cost : Infinity;
   }
 
   /**
@@ -601,29 +641,46 @@ export class TerrainRoutingEngine {
     startId: string,
     destId: string,
     mode: TerrainTransportationMode,
-    profileType: RouteProfileType
+    profileType: RouteProfileType,
+    useHeuristic = true
   ): {
     pathSegments: TrailSegment[];
     pathSteps: Array<{ segment: TrailSegment; fromNode: TrailNode; toNode: TrailNode }>;
     totalDist: number;
+    totalCost: number;
   } | null {
     const weights = DEFAULT_WEIGHT_PROFILES[profileType];
     const gScore = new Map<string, number>();
     const cameFrom = new Map<string, { prevId: string; segment: TrailSegment }>();
-    const openSet = new PriorityQueue<string>();
+    const openSet = new PriorityQueue<{ nodeId: string; gScore: number }>();
     const closedSet = new Set<string>();
 
     gScore.set(startId, 0);
 
     const destNode = this.nodeMap.get(destId)!;
     const startNode = this.nodeMap.get(startId)!;
-    const initialH = haversineDistanceMeters(startNode.lat, startNode.lng, destNode.lat, destNode.lng);
-    openSet.enqueue(startId, initialH);
+    let heuristicScale = 0;
+    if (useHeuristic) {
+      let minimumRatio = Infinity;
+      for (const [fromId, edges] of this.adjacencyList) {
+        const from = this.nodeMap.get(fromId)!;
+        for (const edge of edges) {
+          const to = this.nodeMap.get(edge.targetId)!;
+          const direct = haversineDistanceMeters(from.lat, from.lng, to.lat, to.lng);
+          const cost = this.calculateEdgeCost(edge.segment, from, to, mode, weights);
+          if (direct > 0 && Number.isFinite(cost) && cost > 0) minimumRatio = Math.min(minimumRatio, cost / direct);
+        }
+      }
+      heuristicScale = Number.isFinite(minimumRatio) ? Math.max(0, minimumRatio) : 0;
+    }
+    const initialH = haversineDistanceMeters(startNode.lat, startNode.lng, destNode.lat, destNode.lng) * heuristicScale;
+    openSet.enqueue({ nodeId: startId, gScore: 0 }, initialH);
 
     while (!openSet.isEmpty()) {
-      const currId = openSet.dequeue()!;
+      const queued = openSet.dequeue()!;
+      const currId = queued.nodeId;
+      if (queued.gScore !== gScore.get(currId) || closedSet.has(currId)) continue;
       if (currId === destId) break;
-      if (closedSet.has(currId)) continue;
       closedSet.add(currId);
 
       const currCost = gScore.get(currId)!;
@@ -643,8 +700,8 @@ export class TerrainRoutingEngine {
           cameFrom.set(neighborId, { prevId: currId, segment: edge.segment });
 
           // A* heuristic: straight-line distance
-          const h = haversineDistanceMeters(neighborNode.lat, neighborNode.lng, destNode.lat, destNode.lng);
-          openSet.enqueue(neighborId, tentativeG + h);
+          const h = haversineDistanceMeters(neighborNode.lat, neighborNode.lng, destNode.lat, destNode.lng) * heuristicScale;
+          openSet.enqueue({ nodeId: neighborId, gScore: tentativeG }, tentativeG + h);
         }
       }
     }
@@ -668,7 +725,27 @@ export class TerrainRoutingEngine {
       curr = step.prevId;
     }
 
-    return { pathSegments, pathSteps, totalDist };
+    return { pathSegments, pathSteps, totalDist, totalCost: gScore.get(destId)! };
+  }
+
+  /** Test/diagnostic reference: A* and zero-heuristic Dijkstra must agree. */
+  public compareProfileAlgorithms(options: {
+    sourcePoint: LatLngPoint;
+    destinationPoint: LatLngPoint;
+    mode: TerrainTransportationMode;
+    profileType: RouteProfileType;
+  }) {
+    const source = this.snapPointToNetwork(options.sourcePoint, undefined, options.mode);
+    const destination = this.snapPointToNetwork(options.destinationPoint, undefined, options.mode);
+    if (!source || !destination) return null;
+    const astar = this.findPathForProfile(source.node.id, destination.node.id, options.mode, options.profileType, true);
+    const dijkstra = this.findPathForProfile(source.node.id, destination.node.id, options.mode, options.profileType, false);
+    return {
+      astarCost: astar?.totalCost ?? Infinity,
+      dijkstraCost: dijkstra?.totalCost ?? Infinity,
+      astarSegments: astar?.pathSegments.map((segment) => segment.id) ?? [],
+      dijkstraSegments: dijkstra?.pathSegments.map((segment) => segment.id) ?? [],
+    };
   }
 
   /**
@@ -790,44 +867,31 @@ export class TerrainRoutingEngine {
 
       // Build continuous coordinates polyline
       const routeCoords: [number, number][] = [];
-      let totalGain = 0;
-      let totalLoss = 0;
-      let minElev = Infinity;
-      let maxElev = -Infinity;
-      let maxSlope = 0;
-      let slopeSum = 0;
-
-      result.pathSegments.forEach((seg, sIdx) => {
-        const segCoords = seg.coordinates || [];
+      result.pathSteps.forEach((stepInfo, sIdx) => {
+        const seg = stepInfo.segment;
+        const forward = seg.startNodeId === stepInfo.fromNode.id;
+        const segCoords = forward ? seg.coordinates : [...seg.coordinates].reverse();
         segCoords.forEach((pt, pIdx) => {
           if (sIdx > 0 && pIdx === 0) return; // avoid duplicate junction vertex
           routeCoords.push(pt);
         });
-
-        const g = seg.elevationGainMeters ?? 0;
-        const l = seg.elevationLossMeters ?? 0;
-        totalGain += g;
-        totalLoss += l;
-
-        const sE = seg.startElevationMeters ?? 1000;
-        const eE = seg.endElevationMeters ?? 1000;
-        minElev = Math.min(minElev, sE, eE);
-        maxElev = Math.max(maxElev, sE, eE);
-
-        const slp = Math.abs(seg.slopePercent ?? 0);
-        if (slp > maxSlope) maxSlope = slp;
-        slopeSum += slp;
       });
-
-      const avgSlope = result.pathSegments.length > 0
-        ? Math.round((slopeSum / result.pathSegments.length) * 10) / 10
-        : 0;
+      const terrainSummary = demService.generateRouteProfile(routeCoords, 30);
+      if (!terrainSummary.hasCoverage || terrainSummary.coveragePercent !== 100) continue;
+      const totalGain = terrainSummary.elevationGainMeters;
+      const totalLoss = terrainSummary.elevationLossMeters;
+      const minElev = terrainSummary.minElevationMeters;
+      const maxElev = terrainSummary.maxElevationMeters;
+      const maxSlope = terrainSummary.maxSlopePercent;
+      const avgSlope = terrainSummary.averageSlopePercent;
 
       // Segment-by-segment traversal time calculation
       // Total Travel Time = sum(SegmentTime_i)
       let totalDurationSeconds = 0;
       const steps: RealRouteStep[] = result.pathSteps.map((stepInfo, idx) => {
         const seg = stepInfo.segment;
+        const forward = seg.startNodeId === stepInfo.fromNode.id;
+        const orientedCoordinates = forward ? seg.coordinates : [...seg.coordinates].reverse();
         const segSeconds = Math.max(
           1,
           Math.round(
@@ -853,7 +917,7 @@ export class TerrainRoutingEngine {
           name: seg.name,
           distanceMeters: seg.distanceMeters,
           durationSeconds: segSeconds,
-          location: { latitude: seg.coordinates[0][0], longitude: seg.coordinates[0][1] },
+          location: { latitude: orientedCoordinates[0][0], longitude: orientedCoordinates[0][1] },
         };
       });
 
@@ -885,11 +949,13 @@ export class TerrainRoutingEngine {
         mode,
         totalDistanceMeters: result.totalDist,
         totalDistanceKm: Number((result.totalDist / 1000).toFixed(2)),
+        totalOptimizationCost: result.totalCost,
+        optimizationCostUnit: 'weighted_meters',
         estimatedDurationMinutes: durationMins,
         elevationGainMeters: Math.round(totalGain),
         elevationLossMeters: Math.round(totalLoss),
-        minElevationMeters: Math.round(minElev === Infinity ? 1000 : minElev),
-        maxElevationMeters: Math.round(maxElev === -Infinity ? 1000 : maxElev),
+        minElevationMeters: Math.round(minElev),
+        maxElevationMeters: Math.round(maxElev),
         averageSlopePercent: avgSlope,
         maxSlopePercent: maxSlope,
         difficultyClassification: difficulty.classification,

@@ -43,6 +43,15 @@ The source-verified project analysis is split into focused documents:
 - [Source traceability](docs/project-analysis/24-SOURCE-TRACEABILITY.md)
 - [Completeness audit](docs/project-analysis/25-COMPLETENESS-AUDIT.md)
 
+Implementation repair evidence:
+
+- [Repair audit and durable checklist](docs/REPAIR_AUDIT.md)
+- [Routing architecture](docs/ROUTING_ARCHITECTURE.md)
+- [Terrain cost model](docs/TERRAIN_COST_MODEL.md)
+- [Dataset coverage](docs/DATASET_COVERAGE.md)
+- [Current test results](docs/TEST_RESULTS.md)
+- [Remaining limitations and next steps](docs/REMAINING_LIMITATIONS.md)
+
 Package-specific operational documentation remains in [mobile-app/README.md](mobile-app/README.md), [trailguard-android/README.md](trailguard-android/README.md), and the source-adjacent configuration files.
 
 ## Quick start
@@ -100,12 +109,12 @@ Set `EXPO_PUBLIC_API_URL` to the reachable API origin. A physical phone cannot u
 
 Executed from the current checkout:
 
-- Root `npm test`: **10 files, 117 tests passed**. The root Vitest discovery includes root, `mobile-app`, and `trailguard-android` test files.
-- Root `npm run build`: **passed**, 1,648 modules transformed; JavaScript bundle 380.32 kB before gzip and 112.07 kB gzip.
-- `mobile-app`: **20 tests passed** and `npx tsc --noEmit` passed.
+- Root `npm test`: **10 files, 126 tests passed**. The root Vitest discovery includes root, `mobile-app`, and `trailguard-android` test files.
+- Root `npm run build`: **passed**, 1,648 modules transformed; JavaScript bundle 381.83 kB before gzip and 112.38 kB gzip.
+- `mobile-app`: **25 tests passed** and `npx tsc --noEmit` passed.
 - `backend`: `npm run build` passed.
 - `frontend`: `npx tsc --noEmit` passed.
-- `trailguard-android`: its local `npm test` command failed before test discovery because a Rolldown optional native binding is missing. The same eight test files pass when run by the root Vitest installation. This is a package-installation defect, not a test assertion failure.
+- `trailguard-android`: package-local `npm test` now passes **8 files and 87 tests** after adding the matching macOS ARM64 Rolldown binding; `npx tsc --noEmit` also passes.
 
 ## Safety and accuracy boundaries
 

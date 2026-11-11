@@ -8,8 +8,19 @@
 
 import { LatLngPoint, RealRouteResult, NavigationSessionState } from '../../types/trail';
 
-const STEP_COMPLETION_THRESHOLD_METERS = 30; // Close enough to consider maneuver passed
-const OFF_ROUTE_THRESHOLD_METERS = 65; // Off-route trigger distance
+export interface NavigationPolicy {
+  stepCompletionMeters: number;
+  offRouteMeters: number;
+  requiredConsecutiveOffRouteSamples: number;
+  accuracyMultiplier: number;
+}
+
+export const DEFAULT_NAVIGATION_POLICY: NavigationPolicy = {
+  stepCompletionMeters: 30,
+  offRouteMeters: 65,
+  requiredConsecutiveOffRouteSamples: 2,
+  accuracyMultiplier: 1.5,
+};
 
 /**
  * Calculates geodesic distance between two points in meters using Haversine formula.
@@ -138,6 +149,7 @@ export function initializeNavigationSession(
     distanceToNextStepMeters: distanceToNext,
     isOffRoute: false,
     isRerouting: false,
+    consecutiveOffRouteSamples: 0,
   };
 }
 
@@ -149,7 +161,9 @@ export function processLocationUpdate(
   userLocation: LatLngPoint,
   route: RealRouteResult,
   heading?: number,
-  speedMs?: number
+  speedMs?: number,
+  horizontalAccuracyMeters?: number,
+  policy: NavigationPolicy = DEFAULT_NAVIGATION_POLICY
 ): NavigationSessionState {
   if (!currentState.isActive || !route.success || route.steps.length === 0) {
     return currentState;
@@ -168,7 +182,7 @@ export function processLocationUpdate(
 
   // 2. Advance step if reached or passed
   if (
-    distToManeuver <= STEP_COMPLETION_THRESHOLD_METERS &&
+    distToManeuver <= Math.max(policy.stepCompletionMeters, (horizontalAccuracyMeters ?? 0) * policy.accuracyMultiplier) &&
     currentStepIndex < route.steps.length - 1
   ) {
     currentStepIndex += 1;
@@ -194,7 +208,15 @@ export function processLocationUpdate(
     userLocation,
     route.routeCoordinates
   );
-  const isOffRoute = distanceToPolyline > OFF_ROUTE_THRESHOLD_METERS;
+  const offRouteThreshold = Math.max(
+    policy.offRouteMeters,
+    (horizontalAccuracyMeters ?? 0) * policy.accuracyMultiplier
+  );
+  const outsideCorridor = distanceToPolyline > offRouteThreshold;
+  const consecutiveOffRouteSamples = outsideCorridor
+    ? (currentState.consecutiveOffRouteSamples ?? 0) + 1
+    : 0;
+  const isOffRoute = consecutiveOffRouteSamples >= policy.requiredConsecutiveOffRouteSamples;
 
   return {
     ...currentState,
@@ -204,6 +226,7 @@ export function processLocationUpdate(
     estimatedArrivalTime: formatETA(etaDate),
     distanceToNextStepMeters: Math.round(distToManeuver),
     isOffRoute,
+    consecutiveOffRouteSamples,
     lastKnownHeading: heading,
     lastKnownSpeedMs: speedMs,
   };

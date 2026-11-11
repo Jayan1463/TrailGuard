@@ -106,7 +106,7 @@ export function findRouteAStar(
   }
 
   // Search State Initialization
-  const openSet = new PriorityQueue<string>();
+  const openSet = new PriorityQueue<{ nodeId: string; gScore: number }>();
   const gScore = new Map<string, number>();
   const fScore = new Map<string, number>();
   const cameFrom = new Map<string, PredecessorInfo>();
@@ -120,14 +120,16 @@ export function findRouteAStar(
     startNode.lng,
     destNode.lat,
     destNode.lng
-  );
+  ) * graph.getHeuristicScale();
   fScore.set(startNodeId, initialH);
-  openSet.enqueue(startNodeId, initialH);
+  openSet.enqueue({ nodeId: startNodeId, gScore: 0 }, initialH);
 
   let nodesEvaluated = 0;
 
   while (!openSet.isEmpty()) {
-    const currentId = openSet.dequeue()!;
+    const queued = openSet.dequeue()!;
+    const currentId = queued.nodeId;
+    if (queued.gScore !== gScore.get(currentId) || closedSet.has(currentId)) continue;
     nodesEvaluated++;
 
     // Destination reached
@@ -146,10 +148,6 @@ export function findRouteAStar(
       );
     }
 
-    // Skip node if already processed with optimal cost
-    if (closedSet.has(currentId)) {
-      continue;
-    }
     closedSet.add(currentId);
 
     const currentG = gScore.get(currentId) ?? Infinity;
@@ -158,6 +156,7 @@ export function findRouteAStar(
     for (const edge of neighbors) {
       const neighborId = edge.toNodeId;
       if (closedSet.has(neighborId)) continue;
+      if (!Number.isFinite(edge.distanceMeters) || edge.distanceMeters <= 0) continue;
 
       const tentativeG = currentG + edge.distanceMeters;
       const neighborG = gScore.get(neighborId) ?? Infinity;
@@ -176,11 +175,11 @@ export function findRouteAStar(
           neighborNode.lng,
           destNode.lat,
           destNode.lng
-        );
+        ) * graph.getHeuristicScale();
         const totalF = tentativeG + hScore;
         fScore.set(neighborId, totalF);
 
-        openSet.enqueue(neighborId, totalF);
+        openSet.enqueue({ nodeId: neighborId, gScore: tentativeG }, totalF);
       }
     }
   }

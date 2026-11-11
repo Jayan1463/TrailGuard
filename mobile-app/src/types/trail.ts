@@ -72,6 +72,8 @@ export interface LatLngPoint {
   longitude: number;
 }
 
+export type RouteSelectionTarget = 'source' | 'destination' | 'waypoint';
+
 export interface SnapResult {
   originalPoint: LatLngPoint;
   snappedNode: TrailNode;
@@ -100,6 +102,9 @@ export interface RouteResult {
   steps: RouteStep[];
   totalDistanceMeters: number;
   totalDistanceKm: number;
+  /** Search objective value. Kept separate from physical distance for future weighted policies. */
+  totalOptimizationCost?: number;
+  optimizationCostUnit?: 'meters' | 'weighted_meters';
   estimatedDurationMinutes: number;
   walkingSpeedKmH: number;
   /** Ordered continuous route coordinates [lat, lng] */
@@ -107,9 +112,15 @@ export interface RouteResult {
   statistics: SearchStatistics;
   sourceSnap?: SnapResult;
   destinationSnap?: SnapResult;
+  waypointSnaps?: SnapResult[];
+  waypoints?: LatLngPoint[];
+  maxSnapDistanceMeters?: number;
+  datasetId?: string;
+  datasetVersion?: string;
 }
 
 export interface SavedRoute {
+  schemaVersion?: 2;
   id: string;
   name: string;
   startNodeId: string;
@@ -126,6 +137,12 @@ export interface SavedRoute {
   stepsCount: number;
   sourceCoordinates?: LatLngPoint;
   destinationCoordinates?: LatLngPoint;
+  waypoints?: LatLngPoint[];
+  maxSnapDistanceMeters?: number;
+  totalOptimizationCost?: number;
+  optimizationCostUnit?: 'meters' | 'weighted_meters';
+  datasetId?: string;
+  datasetVersion?: string;
 }
 
 export interface GeocodingResult {

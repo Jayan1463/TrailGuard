@@ -15,7 +15,7 @@ The planner selects source, destination, algorithm, and preference; the map visu
 
 ## TrailGuard Mobile
 
-`App` wraps theme state and switches among Home, Map, Trail Network, Offline Maps, Safety Centre, Saved Routes, and Settings. The Map screen combines search, source/destination selection, current-location permission state, map controls, and a route details sheet. Native map markers/polylines are derived from the calculated route.
+`App` wraps theme state and switches among Home, Map, Trail Network, Offline Maps, Safety Centre, Saved Routes, and Settings. The Map screen combines search, source/destination and ordered-waypoint selection, configurable strict access distance, current-location permission state, explicit camera controls, and a route details sheet. Native map markers/polylines are derived from the calculated route.
 
 The home/safety widgets are visually polished status surfaces, but some are plans, simulations, or readiness indicators rather than complete BLE, satellite SOS, live battery mesh, or production offline-map subsystems. `FeatureStatusBadge` and wording should remain explicit about this distinction.
 

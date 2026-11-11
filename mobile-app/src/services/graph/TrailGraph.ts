@@ -28,6 +28,7 @@ export class TrailGraph {
   public readonly areaName: string;
   public readonly disclaimer: string;
   private heuristicScale = 1;
+  private initializationErrors: string[] = [];
 
   constructor(dataset: TrailNetworkDataset) {
     this.areaName = dataset.areaName;
@@ -36,12 +37,27 @@ export class TrailGraph {
   }
 
   private initialize(dataset: TrailNetworkDataset): void {
+    const nodeIds = new Set<string>();
     for (const node of dataset.nodes) {
+      if (nodeIds.has(node.id)) {
+        this.initializationErrors.push(`Duplicate node id "${node.id}".`);
+        continue;
+      }
+      nodeIds.add(node.id);
+      if (!Number.isFinite(node.lat) || !Number.isFinite(node.lng) || Math.abs(node.lat) > 90 || Math.abs(node.lng) > 180) {
+        this.initializationErrors.push(`Node "${node.id}" has invalid coordinates.`);
+      }
       this.nodes.set(node.id, node);
       this.adjacencyList.set(node.id, []);
     }
 
+    const segmentIds = new Set<string>();
     for (const segment of dataset.segments) {
+      if (segmentIds.has(segment.id)) {
+        this.initializationErrors.push(`Duplicate segment id "${segment.id}".`);
+        continue;
+      }
+      segmentIds.add(segment.id);
       this.segments.set(segment.id, segment);
 
       // Usability rule: only 'open' segments form edges in the usable routing graph.
@@ -50,11 +66,15 @@ export class TrailGraph {
         continue;
       }
 
+      if (!Number.isFinite(segment.distanceMeters) || segment.distanceMeters <= 0) {
+        continue;
+      }
+
       if (this.nodes.has(segment.startNodeId) && this.nodes.has(segment.endNodeId)) {
         const startNode = this.nodes.get(segment.startNodeId)!;
         const endNode = this.nodes.get(segment.endNodeId)!;
         const directMeters = haversineDistanceMeters(startNode.lat, startNode.lng, endNode.lat, endNode.lng);
-        if (directMeters > 0) {
+        if (Number.isFinite(directMeters) && directMeters > 0) {
           this.heuristicScale = Math.min(this.heuristicScale, segment.distanceMeters / directMeters);
         }
         this.adjacencyList.get(segment.startNodeId)?.push({
@@ -105,7 +125,7 @@ export class TrailGraph {
   }
 
   public validate(): GraphValidationResult {
-    const errors: string[] = [];
+    const errors: string[] = [...this.initializationErrors];
     const warnings: string[] = [];
 
     if (this.nodes.size === 0) errors.push('Graph contains no trail nodes.');
@@ -119,7 +139,7 @@ export class TrailGraph {
       if (!this.nodes.has(segment.endNodeId)) {
         errors.push(`Segment "${segment.id}" references missing end node "${segment.endNodeId}".`);
       }
-      if (segment.distanceMeters <= 0) {
+      if (!Number.isFinite(segment.distanceMeters) || segment.distanceMeters <= 0) {
         errors.push(`Segment "${segment.id}" has invalid distance: ${segment.distanceMeters}m.`);
       }
       if (segment.coordinates.length < 2) {

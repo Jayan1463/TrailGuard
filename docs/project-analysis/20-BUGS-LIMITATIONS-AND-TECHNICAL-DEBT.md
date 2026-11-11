@@ -6,7 +6,7 @@
 2. **Production can silently use a known JWT fallback.** Severity: critical. Fail startup without a secret outside explicit test mode.
 3. **Forgot-password returns a reset token.** Severity: high. Replace with expiring cryptographic tokens delivered out-of-band.
 4. **Mock DB can report success for unsupported persistence.** Severity: high for data integrity. Disable outside demo and implement explicit repositories.
-5. **Advanced package-local tests fail to start on this installation.** Severity: medium developer experience. Repair lockfile install/optional binding and add clean-install CI.
+5. **Resolved: advanced package-local tests previously failed to start.** The matching macOS ARM64 Rolldown binding is now explicit and 87 tests pass; clean-install multi-architecture CI remains needed.
 6. **Cube client has a developer-specific fallback API host and automatic demo session.** Severity: high if released. Require environment configuration and real authentication.
 
 ## Product limitations

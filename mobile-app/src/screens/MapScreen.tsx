@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
-import MapView, { Region } from 'react-native-maps';
+import MapView from 'react-native-maps';
 import { ThemeColors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { Header } from '../components/common/Header';
@@ -14,8 +14,7 @@ import { RouteDetailsSheet } from '../components/routing/RouteDetailsSheet';
 import { TrailGraph } from '../services/graph/TrailGraph';
 import { SAMPLE_TRAIL_NETWORK } from '../data/sampleTrailData';
 import {
-  planRouteFromCoordinates,
-  planShortestRoute,
+  planRouteThroughCoordinates,
 } from '../services/routing/routeService';
 import {
   checkLocationPermission,
@@ -28,12 +27,13 @@ import {
   RouteResult,
   RoutingAlgorithm,
   TrailNode,
-  GeocodingResult,
+  RouteSelectionTarget,
 } from '../types/trail';
 
-const routeFitCoordinates = (route: RouteResult, source: LatLngPoint | null, destination: LatLngPoint | null) => {
+const routeFitCoordinates = (route: RouteResult, source: LatLngPoint | null, destination: LatLngPoint | null, waypoints: LatLngPoint[]) => {
   const coordinates = route.routeCoordinates.map(([lat, lng]) => ({ latitude: lat, longitude: lng }));
   if (source) coordinates.push(source);
+  coordinates.push(...waypoints);
   if (destination) coordinates.push(destination);
   return coordinates;
 };
@@ -73,10 +73,12 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   }); // Default Eagle Rock
   const [sourceLabel, setSourceLabel] = useState<string | undefined>('Pine Valley Trailhead (N-01)');
   const [destinationLabel, setDestinationLabel] = useState<string | undefined>('Eagle Rock Viewpoint (N-05)');
+  const [waypoints, setWaypoints] = useState<LatLngPoint[]>([]);
 
-  const [selectionMode, setSelectionMode] = useState<'source' | 'destination'>('source');
+  const [selectionMode, setSelectionMode] = useState<RouteSelectionTarget>('source');
   const [algorithm, setAlgorithm] = useState<RoutingAlgorithm>('A*');
   const [walkingSpeedKmH, setWalkingSpeedKmH] = useState<number>(defaultWalkingSpeed);
+  const [maxSnapDistanceMeters, setMaxSnapDistanceMeters] = useState(500);
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const [comparisonRoute, setComparisonRoute] = useState<RouteResult | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
@@ -110,6 +112,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     if (loadedSavedRoute) {
       setRouteResult(loadedSavedRoute);
       setComparisonRoute(null);
+      setWaypoints(loadedSavedRoute.waypoints ?? []);
       if (loadedSavedRoute.pathNodes.length >= 2) {
         const start = loadedSavedRoute.pathNodes[0];
         const dest = loadedSavedRoute.pathNodes[loadedSavedRoute.pathNodes.length - 1];
@@ -133,24 +136,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     onClearRequestedNode?.();
   }, [requestedNode, onClearRequestedNode]);
 
-  // Online Connectivity Check for Route Planning
-  const checkOnlineConnectivity = async (): Promise<boolean> => {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
-      const res = await fetch('https://tile.openstreetmap.org/10/0/0.png', {
-        method: 'HEAD',
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      return res.status < 500;
-    } catch {
-      return false;
-    }
-  };
-
-  // Execute Route Planning (Online First with Retry)
-  const handleCalculateRoute = useCallback(async (bypassNetworkCheck = false, speedOverride = walkingSpeedKmH) => {
+  // The bundled graph routes offline. Tile/search connectivity must never block it.
+  const handleCalculateRoute = useCallback(async (speedOverride = walkingSpeedKmH) => {
     if (!sourcePoint || !destinationPoint) {
       Alert.alert('Incomplete Selection', 'Please select both a source point and a destination on the map.');
       return;
@@ -158,48 +145,28 @@ export const MapScreen: React.FC<MapScreenProps> = ({
 
     setIsCalculating(true);
     try {
-      if (!bypassNetworkCheck) {
-        const isOnline = await checkOnlineConnectivity();
-        if (!isOnline) {
-          Alert.alert(
-            'Online Route Planning Connection Required',
-            'TRAILGUARD requires an active network connection to load map tiles, search for places, and retrieve online trail conditions before a trek.\n\nPlease check your internet connection and retry.',
-            [
-              { text: 'Retry', onPress: () => handleCalculateRoute(false) },
-              { text: 'Continue with Verified Graph', onPress: () => handleCalculateRoute(true) },
-              { text: 'Cancel', style: 'cancel' },
-            ]
-          );
-          setIsCalculating(false);
-          return;
-        }
-      }
-
-      const res = planRouteFromCoordinates({
+      const res = planRouteThroughCoordinates({
         sourcePoint,
         destinationPoint,
+        waypoints,
         algorithm,
         graph,
         walkingSpeedKmH: speedOverride,
+        maxSnapDistanceMeters,
       });
 
       if (res.success) {
         setRouteResult(res);
-        const comparison = planRouteFromCoordinates({
+        const comparison = planRouteThroughCoordinates({
           sourcePoint,
           destinationPoint,
+          waypoints,
           algorithm: algorithm === 'A*' ? 'Dijkstra' : 'A*',
           graph,
           walkingSpeedKmH: speedOverride,
+          maxSnapDistanceMeters,
         });
         setComparisonRoute(comparison.success ? comparison : null);
-        // Auto fit to route
-        if (res.routeCoordinates.length > 1) {
-          mapRef.current?.fitToCoordinates(
-            routeFitCoordinates(res, sourcePoint, destinationPoint),
-            { edgePadding: { top: 120, right: 60, bottom: 260, left: 60 }, animated: true }
-          );
-        }
       } else {
         setRouteResult(null);
         setComparisonRoute(null);
@@ -210,33 +177,33 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     } finally {
       setIsCalculating(false);
     }
-  }, [sourcePoint, destinationPoint, algorithm, graph, walkingSpeedKmH]);
-
-  // Initial Route Calculation on mount (bypass initial offline alert to render default route smoothly)
-  useEffect(() => {
-    handleCalculateRoute(true);
-  }, [handleCalculateRoute]);
+  }, [sourcePoint, destinationPoint, waypoints, algorithm, graph, walkingSpeedKmH, maxSnapDistanceMeters]);
 
   // Marker Drag Handlers
   const handleDragSource = (coord: LatLngPoint) => {
+    setRouteResult(null); setComparisonRoute(null);
     setSourcePoint(coord);
     setSourceLabel(`Coord: ${coord.latitude.toFixed(4)}, ${coord.longitude.toFixed(4)}`);
   };
 
   const handleDragDestination = (coord: LatLngPoint) => {
+    setRouteResult(null); setComparisonRoute(null);
     setDestinationPoint(coord);
     setDestinationLabel(`Coord: ${coord.latitude.toFixed(4)}, ${coord.longitude.toFixed(4)}`);
   };
 
   // Map Tap Handler (Supports choosing source/dest anywhere on the map)
   const handleMapTap = (coord: LatLngPoint) => {
+    setRouteResult(null); setComparisonRoute(null);
     if (selectionMode === 'source') {
       setSourcePoint(coord);
       setSourceLabel(undefined);
       setSelectionMode('destination'); // auto advance to destination selection
-    } else {
+    } else if (selectionMode === 'destination') {
       setDestinationPoint(coord);
       setDestinationLabel(undefined);
+    } else {
+      setWaypoints((current) => [...current, coord]);
     }
   };
 
@@ -290,9 +257,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({
       setSourcePoint(userLocation);
       setSourceLabel('My Current GPS Position');
       setSelectionMode('destination');
-    } else {
+    } else if (selectionMode === 'destination') {
       setDestinationPoint(userLocation);
       setDestinationLabel('My Current GPS Position');
+    } else {
+      setWaypoints((current) => [...current, userLocation]);
     }
   };
 
@@ -303,6 +272,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     setSourceLabel(destinationLabel);
     setDestinationPoint(tempPt);
     setDestinationLabel(tempLbl);
+    setWaypoints((current) => [...current].reverse());
+    setRouteResult(null); setComparisonRoute(null);
   };
 
   const handleResetEndpoints = () => {
@@ -310,6 +281,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     setDestinationPoint(null);
     setSourceLabel(undefined);
     setDestinationLabel(undefined);
+    setWaypoints([]);
     setRouteResult(null);
     setComparisonRoute(null);
     if (onClearLoadedRoute) onClearLoadedRoute();
@@ -338,7 +310,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   const handleFitRoute = () => {
     if (routeResult && routeResult.routeCoordinates.length > 1) {
       mapRef.current?.fitToCoordinates(
-        routeFitCoordinates(routeResult, sourcePoint, destinationPoint),
+        routeFitCoordinates(routeResult, sourcePoint, destinationPoint, waypoints),
         { edgePadding: { top: 120, right: 60, bottom: 260, left: 60 }, animated: true }
       );
     }
@@ -372,9 +344,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({
               setSourcePoint(pt);
               setSourceLabel(item.name);
               setSelectionMode('destination');
-            } else {
+            } else if (target === 'destination') {
               setDestinationPoint(pt);
               setDestinationLabel(item.name);
+            } else {
+              setWaypoints((current) => [...current, pt]);
             }
             mapRef.current?.animateToRegion({
               latitude: item.latitude,
@@ -404,11 +378,16 @@ export const MapScreen: React.FC<MapScreenProps> = ({
           userLocation={userLocation}
           sourcePoint={sourcePoint}
           destinationPoint={destinationPoint}
+          waypoints={waypoints}
           routeResult={routeResult}
           onMapTap={handleMapTap}
           onSelectNode={handleSelectNode}
           onDragSource={handleDragSource}
           onDragDestination={handleDragDestination}
+          onDragWaypoint={(index, coordinate) => {
+            setWaypoints((current) => current.map((item, itemIndex) => itemIndex === index ? coordinate : item));
+            setRouteResult(null); setComparisonRoute(null);
+          }}
         />
 
         {/* Map Floating Action Controls */}
@@ -429,7 +408,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
               walkingSpeedKmH={walkingSpeedKmH}
               onChangeWalkingSpeed={(spd) => {
                 setWalkingSpeedKmH(spd);
-                handleCalculateRoute(false, spd);
+                handleCalculateRoute(spd);
               }}
               onClearRoute={() => setRouteResult(null)}
               onSaveRoute={handleSaveCurrentRoute}
@@ -440,6 +419,17 @@ export const MapScreen: React.FC<MapScreenProps> = ({
               destinationPoint={destinationPoint}
               sourceLabel={sourceLabel}
               destinationLabel={destinationLabel}
+              waypoints={waypoints}
+              onRemoveWaypoint={(index) => setWaypoints((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+              onMoveWaypoint={(index, direction) => setWaypoints((current) => {
+                const next = [...current];
+                const target = index + direction;
+                if (target < 0 || target >= next.length) return current;
+                [next[index], next[target]] = [next[target], next[index]];
+                return next;
+              })}
+              maxSnapDistanceMeters={maxSnapDistanceMeters}
+              onChangeMaxSnapDistance={setMaxSnapDistanceMeters}
               selectionMode={selectionMode}
               onSetSelectionMode={setSelectionMode}
               onUseCurrentLocation={handleUseCurrentLocation}
@@ -463,9 +453,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({
           if (target === 'source') {
             setSourcePoint(pt);
             setSourceLabel(`Coord: ${pt.latitude.toFixed(4)}, ${pt.longitude.toFixed(4)}`);
-          } else {
+          } else if (target === 'destination') {
             setDestinationPoint(pt);
             setDestinationLabel(`Coord: ${pt.latitude.toFixed(4)}, ${pt.longitude.toFixed(4)}`);
+          } else {
+            setWaypoints((current) => [...current, pt]);
           }
           mapRef.current?.animateToRegion({
             latitude: pt.latitude,

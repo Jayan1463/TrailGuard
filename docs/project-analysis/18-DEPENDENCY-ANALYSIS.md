@@ -16,7 +16,7 @@ Exact resolved versions should be obtained from the owning lockfile (`npm ls`/SB
 - Three Expo trees use two SDK generations, creating Expo Go and native-module compatibility problems.
 - Multiple copies of React Native/tooling increase install size and make root commands misleading.
 - Public map/geocoder/router services are operational dependencies without owned SLAs.
-- Native packages can require architecture-specific optional binaries, demonstrated by the advanced package's missing Rolldown WASM binding.
+- Native packages can require architecture-specific optional binaries; the advanced package now pins the matching macOS ARM64 Rolldown binding after its prior missing-binding failure.
 - A WebView-hosted Three.js/map stack adds a second runtime and message bridge.
 - Dependencies and lockfiles are present, but no automated vulnerability/SBOM/update policy is committed.
 

@@ -30,7 +30,7 @@ flowchart LR
   UI --> EXPORT[GeoJSON or GPX]
 ```
 
-Root web chooses predefined nodes. SDK 58 mobile snaps arbitrary points to open segment geometry, inserts temporary access nodes/partial edges, and then runs the same graph-search pattern.
+Root web chooses predefined nodes. SDK 58 mobile snaps arbitrary endpoints and ordered waypoints to open segment geometry, groups/splits affected segments without mutating the source graph, preserves direction, and runs the same graph-search pattern per leg.
 
 ## Cube architecture
 

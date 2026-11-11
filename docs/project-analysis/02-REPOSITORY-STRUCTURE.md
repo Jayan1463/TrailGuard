@@ -46,7 +46,7 @@ See `mobile-app/README.md` for operational detail. `App.tsx` owns manual tab sta
 - `src/data/dem/studyAreaDem.json` — runtime DEM representation.
 - `src/data/dem/*.tif`, `.pdf`, `.pptx` — source/research artifacts, not directly imported at runtime.
 - `scratch/*.js`, `rawOsmTrails.json` — one-off data acquisition, compilation, and topology checks; not application runtime.
-- `src/tests/*.test.ts` — eight suites, 84 tests in the current root run.
+- `src/tests/*.test.ts` — eight suites, 87 tests in the current package run.
 
 ## Cube API (`backend/`, `database/`)
 

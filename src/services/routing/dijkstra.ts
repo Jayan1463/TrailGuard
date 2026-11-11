@@ -100,18 +100,20 @@ export function findRouteDijkstra(
   }
 
   // Search state initialization
-  const openSet = new PriorityQueue<string>();
+  const openSet = new PriorityQueue<{ nodeId: string; distance: number }>();
   const dist = new Map<string, number>();
   const cameFrom = new Map<string, PredecessorInfo>();
   const visited = new Set<string>();
 
   dist.set(startNodeId, 0);
-  openSet.enqueue(startNodeId, 0);
+  openSet.enqueue({ nodeId: startNodeId, distance: 0 }, 0);
 
   let nodesEvaluated = 0;
 
   while (!openSet.isEmpty()) {
-    const currentId = openSet.dequeue()!;
+    const queued = openSet.dequeue()!;
+    const currentId = queued.nodeId;
+    if (queued.distance !== dist.get(currentId) || visited.has(currentId)) continue;
     nodesEvaluated++;
 
     // Destination reached
@@ -130,9 +132,6 @@ export function findRouteDijkstra(
       );
     }
 
-    if (visited.has(currentId)) {
-      continue;
-    }
     visited.add(currentId);
 
     const currentDist = dist.get(currentId) ?? Infinity;
@@ -141,6 +140,7 @@ export function findRouteDijkstra(
     for (const edge of neighbors) {
       const neighborId = edge.toNodeId;
       if (visited.has(neighborId)) continue;
+      if (!Number.isFinite(edge.distanceMeters) || edge.distanceMeters <= 0) continue;
 
       const newDist = currentDist + edge.distanceMeters;
       const neighborDist = dist.get(neighborId) ?? Infinity;
@@ -152,7 +152,7 @@ export function findRouteDijkstra(
         });
         dist.set(neighborId, newDist);
         // In Dijkstra's algorithm, priority is purely the distance from origin
-        openSet.enqueue(neighborId, newDist);
+        openSet.enqueue({ nodeId: neighborId, distance: newDist }, newDist);
       }
     }
   }

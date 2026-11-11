@@ -9,6 +9,7 @@
  */
 
 import { TrailNode, TrailSegment, TrailNetworkDataset } from '../../types/trail';
+import { haversineDistanceMeters } from '../gis/haversine';
 
 export interface GraphEdge {
   fromNodeId: string;
@@ -32,6 +33,7 @@ export class TrailGraph {
   public readonly adjacencyList: Map<string, GraphEdge[]> = new Map();
   public readonly areaName: string;
   public readonly disclaimer: string;
+  private heuristicScale = 1;
 
   constructor(dataset: TrailNetworkDataset) {
     this.areaName = dataset.areaName;
@@ -56,9 +58,14 @@ export class TrailGraph {
       if (segment.status !== 'open') {
         continue;
       }
+      if (!Number.isFinite(segment.distanceMeters) || segment.distanceMeters <= 0) continue;
 
       // Forward edge
       if (this.nodes.has(segment.startNodeId) && this.nodes.has(segment.endNodeId)) {
+        const start = this.nodes.get(segment.startNodeId)!;
+        const end = this.nodes.get(segment.endNodeId)!;
+        const directMeters = haversineDistanceMeters(start.lat, start.lng, end.lat, end.lng);
+        if (directMeters > 0) this.heuristicScale = Math.min(this.heuristicScale, segment.distanceMeters / directMeters);
         this.adjacencyList.get(segment.startNodeId)?.push({
           fromNodeId: segment.startNodeId,
           toNodeId: segment.endNodeId,
@@ -99,6 +106,10 @@ export class TrailGraph {
     return this.adjacencyList.get(nodeId) || [];
   }
 
+  public getHeuristicScale(): number {
+    return Math.max(0, Math.min(1, this.heuristicScale));
+  }
+
   /**
    * Performs rigorous integrity validation on the trail graph.
    */
@@ -123,7 +134,7 @@ export class TrailGraph {
       if (!this.nodes.has(segment.endNodeId)) {
         errors.push(`Segment "${segment.id}" references missing end node "${segment.endNodeId}".`);
       }
-      if (segment.distanceMeters <= 0) {
+      if (!Number.isFinite(segment.distanceMeters) || segment.distanceMeters <= 0) {
         errors.push(`Segment "${segment.id}" has invalid non-positive distance: ${segment.distanceMeters}m.`);
       }
       if (!segment.coordinates || segment.coordinates.length < 2) {

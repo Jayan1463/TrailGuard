@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Compass, Globe2, Search, X } from 'lucide-react-native';
-import { GeocodingResult, TrailNode } from '../../types/trail';
+import { GeocodingResult, RouteSelectionTarget, TrailNode } from '../../types/trail';
 import { searchPlacesCombined } from '../../services/geocoding/geocodingService';
 import { radii, shadows, ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../theme/ThemeContext';
 
 interface Props {
   trailNodes: TrailNode[];
-  onSelectResult: (result: GeocodingResult, target: 'source' | 'destination' | 'view') => void;
-  selectionMode: 'source' | 'destination';
+  onSelectResult: (result: GeocodingResult, target: RouteSelectionTarget) => void;
+  selectionMode: RouteSelectionTarget;
 }
 
 export const LocationSearchBar: React.FC<Props> = ({ trailNodes, onSelectResult, selectionMode }) => {
@@ -26,13 +26,19 @@ export const LocationSearchBar: React.FC<Props> = ({ trailNodes, onSelectResult,
       setLoading(false);
       return;
     }
+    let active = true;
     const timer = setTimeout(async () => {
       setLoading(true);
-      try { setResults(await searchPlacesCombined(query, trailNodes)); }
-      catch { setResults([]); }
-      finally { setLoading(false); }
+      try {
+        const nextResults = await searchPlacesCombined(query, trailNodes);
+        if (active) setResults(nextResults);
+      } catch {
+        if (active) setResults([]);
+      } finally {
+        if (active) setLoading(false);
+      }
     }, 250);
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [query, trailNodes]);
 
   const select = (item: GeocodingResult) => {
@@ -45,7 +51,7 @@ export const LocationSearchBar: React.FC<Props> = ({ trailNodes, onSelectResult,
   return (
     <View style={styles.container} pointerEvents="box-none">
       <View style={[styles.searchBox, focused && styles.searchBoxFocused]}>
-        <View style={[styles.modeDot, { backgroundColor: selectionMode === 'source' ? colors.forest600 : colors.crimson500 }]} />
+        <View style={[styles.modeDot, { backgroundColor: selectionMode === 'source' ? colors.forest600 : selectionMode === 'destination' ? colors.crimson500 : colors.warningAmber }]} />
         <Search size={18} color={colors.textMuted} />
         <TextInput
           value={query}
@@ -53,7 +59,7 @@ export const LocationSearchBar: React.FC<Props> = ({ trailNodes, onSelectResult,
           onFocus={() => setFocused(true)}
           onBlur={() => { if (!results.length) setFocused(false); }}
           style={styles.input}
-          placeholder={selectionMode === 'source' ? 'Find your starting point' : 'Search destination'}
+          placeholder={selectionMode === 'source' ? 'Find your starting point' : selectionMode === 'destination' ? 'Search destination' : 'Search waypoint'}
           placeholderTextColor={colors.textLight}
           returnKeyType="search"
           autoCorrect={false}

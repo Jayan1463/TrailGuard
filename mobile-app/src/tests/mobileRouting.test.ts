@@ -4,7 +4,7 @@ import { TrailGraph } from '../services/graph/TrailGraph';
 import { findRouteAStar } from '../services/routing/astar';
 import { findRouteDijkstra } from '../services/routing/dijkstra';
 import { snapPointToTrailNetwork } from '../services/gis/trailSnapping';
-import { planRouteFromCoordinates } from '../services/routing/routeService';
+import { planRouteFromCoordinates, planRouteThroughCoordinates } from '../services/routing/routeService';
 import { generateGeoJSON, generateGPX } from '../services/export/routeExport';
 import { formatCoordinates } from '../services/geocoding/geocodingService';
 import { haversineDistanceMeters } from '../services/gis/haversine';
@@ -84,8 +84,8 @@ describe('TRAILGUARD Mobile: Core Routing & Snapping Test Suite', () => {
     expect(route.success).toBe(true);
     expect(route.sourceSnap?.snappedNode.id).toBe('N-01');
     expect(route.destinationSnap?.snappedNode.id).toBe('N-05');
-    expect(route.pathNodeIds[0]).toBe('__route_source__');
-    expect(route.pathNodeIds[route.pathNodeIds.length - 1]).toBe('__route_destination__');
+    expect(route.pathNodeIds[0]).toBe('__route_access_0__');
+    expect(route.pathNodeIds[route.pathNodeIds.length - 1]).toBe('__route_access_1__');
     expect(route.routeCoordinates[0][0]).toBeCloseTo(route.sourceSnap!.snappedPoint!.latitude, 5);
     expect(route.routeCoordinates.at(-1)![0]).toBeCloseTo(route.destinationSnap!.snappedPoint!.latitude, 5);
   });
@@ -151,7 +151,7 @@ describe('TRAILGUARD Mobile: Core Routing & Snapping Test Suite', () => {
     expect(route.success).toBe(true);
     expect(route.sourceSnap?.snappedSegmentId).toBe('S-01');
     expect(route.destinationSnap?.snappedSegmentId).toBe('S-01');
-    expect(route.pathSegments.some((item) => item.id === '__route_direct__')).toBe(true);
+    expect(route.pathSegments.every((item) => item.id.startsWith('S-01__split_'))).toBe(true);
     expect(route.totalDistanceMeters).toBeGreaterThan(0);
     expect(route.totalDistanceMeters).toBeLessThan(segment.distanceMeters);
   });
@@ -225,5 +225,86 @@ describe('TRAILGUARD Mobile: Core Routing & Snapping Test Suite', () => {
     const dijkstra = findRouteDijkstra('A', 'D', imperfectGraph);
     expect(astar.totalDistanceMeters).toBe(2);
     expect(astar.totalDistanceMeters).toBe(dijkstra.totalDistanceMeters);
+  });
+
+  it('21. Temporary segment splits preserve one-way direction', () => {
+    const directedGraph = new TrailGraph({
+      areaName: 'Directed trail', region: 'Test', disclaimer: 'Test',
+      nodes: [
+        { id: 'A', name: 'A', lat: 0, lng: 0, type: 'trailhead' },
+        { id: 'B', name: 'B', lat: 0, lng: 0.01, type: 'destination' },
+      ],
+      segments: [{
+        id: 'AB', name: 'One way', startNodeId: 'A', endNodeId: 'B',
+        distanceMeters: 1200, status: 'open', difficulty: 'easy', bidirectional: false,
+        coordinates: [[0, 0], [0, 0.01]],
+      }],
+    });
+    const west = { latitude: 0, longitude: 0.003 };
+    const east = { latitude: 0, longitude: 0.007 };
+    expect(planRouteFromCoordinates({ sourcePoint: west, destinationPoint: east, algorithm: 'A*', graph: directedGraph, maxSnapDistanceMeters: 50 }).success).toBe(true);
+    const reverse = planRouteFromCoordinates({ sourcePoint: east, destinationPoint: west, algorithm: 'A*', graph: directedGraph, maxSnapDistanceMeters: 50 });
+    expect(reverse.success).toBe(false);
+    expect(reverse.status).toBe('no_route');
+  });
+
+  it('22. Ordered waypoints create continuous independently searched legs', () => {
+    const source = SAMPLE_TRAIL_NETWORK.nodes.find((node) => node.id === 'N-01')!;
+    const waypoint = SAMPLE_TRAIL_NETWORK.nodes.find((node) => node.id === 'N-02')!;
+    const destination = SAMPLE_TRAIL_NETWORK.nodes.find((node) => node.id === 'N-04')!;
+    const route = planRouteThroughCoordinates({
+      sourcePoint: { latitude: source.lat, longitude: source.lng },
+      waypoints: [{ latitude: waypoint.lat, longitude: waypoint.lng }],
+      destinationPoint: { latitude: destination.lat, longitude: destination.lng },
+      algorithm: 'Dijkstra', graph,
+    });
+    expect(route.success).toBe(true);
+    expect(route.waypointSnaps).toHaveLength(1);
+    expect(route.pathNodeIds).toContain('N-02');
+    expect(route.routeCoordinates[0]).toEqual([source.lat, source.lng]);
+    expect(route.routeCoordinates.at(-1)).toEqual([destination.lat, destination.lng]);
+  });
+
+  it('23. Reconstructed step geometry is contiguous and totals remain separate', () => {
+    const route = planRouteFromCoordinates({
+      sourcePoint: { latitude: 46.5394, longitude: 8.4210 },
+      destinationPoint: { latitude: 46.5705, longitude: 8.4320 },
+      algorithm: 'A*', graph,
+    });
+    expect(route.success).toBe(true);
+    for (let index = 1; index < route.steps.length; index++) {
+      expect(route.steps[index - 1].coordinates.at(-1)).toEqual(route.steps[index].coordinates[0]);
+    }
+    expect(route.totalOptimizationCost).toBe(route.steps.reduce((sum, step) => sum + step.distanceMeters, 0));
+  });
+
+  it('24. Invalid non-finite and non-positive costs are rejected and excluded', () => {
+    const invalidGraph = new TrailGraph({
+      areaName: 'Invalid', region: 'Test', disclaimer: 'Test',
+      nodes: [
+        { id: 'A', name: 'A', lat: 0, lng: 0, type: 'trailhead' },
+        { id: 'B', name: 'B', lat: 0, lng: 0.01, type: 'destination' },
+      ],
+      segments: [{ id: 'bad', name: 'Bad', startNodeId: 'A', endNodeId: 'B', distanceMeters: 0, status: 'open', difficulty: 'easy', bidirectional: true, coordinates: [[0, 0], [0, 0.01]] }],
+    });
+    expect(invalidGraph.validate().isValid).toBe(false);
+    expect(findRouteDijkstra('A', 'B', invalidGraph).success).toBe(false);
+  });
+
+  it('25. GeoJSON export preserves ordered waypoint and routing metadata', () => {
+    const source = SAMPLE_TRAIL_NETWORK.nodes.find((node) => node.id === 'N-01')!;
+    const waypoint = SAMPLE_TRAIL_NETWORK.nodes.find((node) => node.id === 'N-02')!;
+    const destination = SAMPLE_TRAIL_NETWORK.nodes.find((node) => node.id === 'N-04')!;
+    const route = planRouteThroughCoordinates({
+      sourcePoint: { latitude: source.lat, longitude: source.lng },
+      waypoints: [{ latitude: waypoint.lat, longitude: waypoint.lng }],
+      destinationPoint: { latitude: destination.lat, longitude: destination.lng },
+      algorithm: 'A*', graph, maxSnapDistanceMeters: 500,
+    });
+    const geoJson = JSON.parse(generateGeoJSON(route));
+    const waypointFeature = geoJson.features.find((feature: any) => feature.id === 'waypoint-1');
+    expect(waypointFeature.geometry.coordinates).toEqual([waypoint.lng, waypoint.lat]);
+    expect(geoJson.features[0].properties.maxSnapDistanceMeters).toBe(500);
+    expect(geoJson.features[0].properties.datasetId).toBe(SAMPLE_TRAIL_NETWORK.areaName);
   });
 });

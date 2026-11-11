@@ -109,6 +109,7 @@ export function findRouteDijkstra(
     for (const edge of neighbors) {
       const neighborId = edge.toNodeId;
       if (visited.has(neighborId)) continue;
+      if (!Number.isFinite(edge.distanceMeters) || edge.distanceMeters <= 0) continue;
 
       const newDist = currentDist + edge.distanceMeters;
       const neighborDist = dist.get(neighborId) ?? Infinity;

@@ -37,6 +37,7 @@ export async function saveRoute(
   const name = customName && customName.trim().length > 0 ? customName.trim() : defaultName;
 
   const newSavedRoute: SavedRoute = {
+    schemaVersion: 2,
     id: `route_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     name,
     startNodeId: route.pathNodeIds[0] || 'custom_start',
@@ -53,6 +54,12 @@ export async function saveRoute(
     stepsCount: route.pathSegments.length,
     sourceCoordinates,
     destinationCoordinates,
+    waypoints: route.waypoints ?? [],
+    maxSnapDistanceMeters: route.maxSnapDistanceMeters,
+    totalOptimizationCost: route.totalOptimizationCost,
+    optimizationCostUnit: route.optimizationCostUnit,
+    datasetId: route.datasetId,
+    datasetVersion: route.datasetVersion,
   };
 
   const updatedRoutes = [newSavedRoute, ...routes];

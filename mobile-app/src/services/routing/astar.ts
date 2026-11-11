@@ -123,6 +123,7 @@ export function findRouteAStar(
     for (const edge of neighbors) {
       const neighborId = edge.toNodeId;
       if (closedSet.has(neighborId)) continue;
+      if (!Number.isFinite(edge.distanceMeters) || edge.distanceMeters <= 0) continue;
 
       const tentativeG = currentG + edge.distanceMeters;
       const neighborG = gScore.get(neighborId) ?? Infinity;

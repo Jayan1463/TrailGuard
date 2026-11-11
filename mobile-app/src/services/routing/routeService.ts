@@ -1,12 +1,6 @@
-/**
- * TRAILGUARD Mobile: Unified Route Planning Service
- *
- * Supports both predefined trail node routing and arbitrary map coordinate routing
- * with intelligent snapping and boundary validation.
- */
-
+/** Direction-safe routing for arbitrary coordinates and ordered waypoints. */
 import { TrailGraph } from '../graph/TrailGraph';
-import { RouteResult, RoutingAlgorithm, LatLngPoint, SnapResult, TrailNode, TrailSegment } from '../../types/trail';
+import { RouteResult, RouteStatus, RoutingAlgorithm, LatLngPoint, SnapResult, TrailNode, TrailSegment } from '../../types/trail';
 import { findRouteAStar } from './astar';
 import { findRouteDijkstra } from './dijkstra';
 import { snapPointToTrailGraph, slicePolylineBetween, DEFAULT_MAX_SNAP_METERS } from '../gis/trailSnapping';
@@ -20,14 +14,21 @@ export interface PlanRouteParams {
 }
 
 export function planShortestRoute(params: PlanRouteParams): RouteResult {
-  const { startNodeId, destinationNodeId, algorithm, graph, walkingSpeedKmH = 4.0 } = params;
-
-  if (algorithm === 'A*') {
-    return findRouteAStar(startNodeId, destinationNodeId, graph, { walkingSpeedKmH });
-  } else {
-    return findRouteDijkstra(startNodeId, destinationNodeId, graph, { walkingSpeedKmH });
-  }
+  const { startNodeId, destinationNodeId, algorithm, graph, walkingSpeedKmH = 4 } = params;
+  return algorithm === 'A*'
+    ? findRouteAStar(startNodeId, destinationNodeId, graph, { walkingSpeedKmH })
+    : findRouteDijkstra(startNodeId, destinationNodeId, graph, { walkingSpeedKmH });
 }
+
+export interface SnapAccessPolicy {
+  maxDistanceMeters: number;
+  strictTrailOnly: true;
+}
+
+export const DEFAULT_SNAP_POLICY: SnapAccessPolicy = {
+  maxDistanceMeters: DEFAULT_MAX_SNAP_METERS,
+  strictTrailOnly: true,
+};
 
 export interface PlanRouteFromCoordinatesParams {
   sourcePoint: LatLngPoint;
@@ -38,153 +39,194 @@ export interface PlanRouteFromCoordinatesParams {
   maxSnapDistanceMeters?: number;
 }
 
-export function planRouteFromCoordinates(params: PlanRouteFromCoordinatesParams): RouteResult {
-  const {
-    sourcePoint,
-    destinationPoint,
-    algorithm,
-    graph,
-    walkingSpeedKmH = 4.0,
-    maxSnapDistanceMeters = DEFAULT_MAX_SNAP_METERS,
-  } = params;
+export interface PlanRouteThroughCoordinatesParams extends PlanRouteFromCoordinatesParams {
+  waypoints?: LatLngPoint[];
+}
 
-  // 1. Snap both coordinates to the closest point on an open trail polyline.
-  const sourceSnap: SnapResult = snapPointToTrailGraph(sourcePoint, graph, maxSnapDistanceMeters);
-  const destSnap: SnapResult = snapPointToTrailGraph(destinationPoint, graph, maxSnapDistanceMeters);
+const validCoordinate = (point: LatLngPoint) =>
+  Number.isFinite(point.latitude) && Number.isFinite(point.longitude) &&
+  Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
 
-  // 2. Boundary Verification: ensure points are within supported trail coverage
-  if (!sourceSnap.isWithinThreshold) {
-    return {
-      success: false,
-      status: 'out_of_bounds',
-      message: `Starting location is outside the Silverpine Alpine Reserve trail network (${(sourceSnap.distanceMeters / 1000).toFixed(1)} km from the nearest open trail). Nearest trail endpoint is "${sourceSnap.snappedNode.name}".`,
-      algorithm,
-      pathNodeIds: [],
-      pathNodes: [],
-      pathSegments: [],
-      steps: [],
-      totalDistanceMeters: 0,
-      totalDistanceKm: 0,
-      estimatedDurationMinutes: 0,
-      walkingSpeedKmH,
-      routeCoordinates: [],
-      statistics: { executionTimeMs: 0, nodesEvaluated: 0, queueOperations: 0 },
-      sourceSnap,
-      destinationSnap: destSnap,
-    };
-  }
+function failedRoute(
+  status: RouteStatus,
+  message: string,
+  algorithm: RoutingAlgorithm,
+  walkingSpeedKmH: number,
+  snaps: SnapResult[] = []
+): RouteResult {
+  return {
+    success: false, status, message, algorithm,
+    pathNodeIds: [], pathNodes: [], pathSegments: [], steps: [],
+    totalDistanceMeters: 0, totalDistanceKm: 0,
+    totalOptimizationCost: 0, optimizationCostUnit: 'meters',
+    estimatedDurationMinutes: 0, walkingSpeedKmH, routeCoordinates: [],
+    statistics: { executionTimeMs: 0, nodesEvaluated: 0, queueOperations: 0 },
+    sourceSnap: snaps[0], destinationSnap: snaps.at(-1), waypointSnaps: snaps.slice(1, -1),
+  };
+}
 
-  if (!destSnap.isWithinThreshold) {
-    return {
-      success: false,
-      status: 'out_of_bounds',
-      message: `Destination location is outside the Silverpine Alpine Reserve trail network (${(destSnap.distanceMeters / 1000).toFixed(1)} km from the nearest open trail). Nearest trail endpoint is "${destSnap.snappedNode.name}".`,
-      algorithm,
-      pathNodeIds: [],
-      pathNodes: [],
-      pathSegments: [],
-      steps: [],
-      totalDistanceMeters: 0,
-      totalDistanceKm: 0,
-      estimatedDurationMinutes: 0,
-      walkingSpeedKmH,
-      routeCoordinates: [],
-      statistics: { executionTimeMs: 0, nodesEvaluated: 0, queueOperations: 0 },
-      sourceSnap,
-      destinationSnap: destSnap,
-    };
-  }
+interface AccessPoint {
+  entryIndex: number;
+  nodeId: string;
+  nodeName: string;
+  snap: SnapResult;
+  alongMeters: number;
+}
 
-  // 3. Insert temporary access nodes at the exact snapped positions. Each access
-  // node connects to both endpoints of its segment with proportional edge costs.
-  // This prevents the old nearest-node shortcut from adding or removing large
-  // portions of a trail from the calculated route.
+/** Splits every affected segment once, preserving stored direction and geometry. */
+function buildAugmentedGraph(graph: TrailGraph, snaps: SnapResult[]) {
   const nodes: TrailNode[] = graph.getAllNodes().map((node) => ({ ...node }));
-  const segments: TrailSegment[] = graph.getAllSegments().map((segment) => ({
-    ...segment,
-    coordinates: segment.coordinates.map((coordinate) => [...coordinate] as [number, number]),
-  }));
+  const routeNodeIds = snaps.map((snap) => snap.snappedNode.id);
+  const groups = new Map<string, AccessPoint[]>();
 
-  const addAccessNode = (snap: SnapResult, id: string, name: string): string => {
+  snaps.forEach((snap, entryIndex) => {
     const segment = snap.snappedSegmentId ? graph.getSegment(snap.snappedSegmentId) : undefined;
-    const snappedPoint = snap.snappedPoint;
     const along = snap.distanceAlongSegmentMeters;
     const geometryLength = snap.segmentGeometryLengthMeters;
-    if (!segment || !snappedPoint || along === undefined || !geometryLength) return snap.snappedNode.id;
-    if (along <= 1) return segment.startNodeId;
-    if (geometryLength - along <= 1) return segment.endNodeId;
-
-    nodes.push({ id, name, lat: snappedPoint.latitude, lng: snappedPoint.longitude, type: 'junction' });
-    const addConnector = (suffix: string, endpointId: string, from: number, to: number) => {
-      const ratio = Math.abs(to - from) / geometryLength;
-      segments.push({
-        id: `${id}-${suffix}`,
-        name: `${segment.name} access`,
-        startNodeId: id,
-        endNodeId: endpointId,
-        distanceMeters: Math.max(1, Math.round(segment.distanceMeters * ratio)),
-        status: 'open',
-        difficulty: segment.difficulty,
-        bidirectional: true,
-        coordinates: slicePolylineBetween(segment.coordinates, from, to),
-      });
+    if (!segment || !snap.snappedPoint || along === undefined || !geometryLength) return;
+    if (along <= 1) { routeNodeIds[entryIndex] = segment.startNodeId; return; }
+    if (geometryLength - along <= 1) { routeNodeIds[entryIndex] = segment.endNodeId; return; }
+    const access: AccessPoint = {
+      entryIndex,
+      nodeId: `__route_access_${entryIndex}__`,
+      nodeName: entryIndex === 0 ? 'Selected start' : entryIndex === snaps.length - 1 ? 'Selected destination' : `Waypoint ${entryIndex}`,
+      snap,
+      alongMeters: along,
     };
-    addConnector('start', segment.startNodeId, along, 0);
-    addConnector('end', segment.endNodeId, along, geometryLength);
-    return id;
-  };
+    groups.set(segment.id, [...(groups.get(segment.id) ?? []), access]);
+  });
 
-  const startNodeId = addAccessNode(sourceSnap, '__route_source__', 'Selected start');
-  const destinationNodeId = addAccessNode(destSnap, '__route_destination__', 'Selected destination');
+  const splitIds = new Set(groups.keys());
+  const segments: TrailSegment[] = graph.getAllSegments()
+    .filter((segment) => !splitIds.has(segment.id))
+    .map((segment) => ({ ...segment, coordinates: segment.coordinates.map((point) => [...point] as [number, number]) }));
 
-  // When both points lie on the same trail, connect them directly so the search
-  // never detours through a segment endpoint.
-  if (
-    startNodeId.startsWith('__route_') &&
-    destinationNodeId.startsWith('__route_') &&
-    sourceSnap.snappedSegmentId === destSnap.snappedSegmentId &&
-    sourceSnap.distanceAlongSegmentMeters !== undefined &&
-    destSnap.distanceAlongSegmentMeters !== undefined &&
-    sourceSnap.segmentGeometryLengthMeters
-  ) {
-    const segment = graph.getSegment(sourceSnap.snappedSegmentId!);
-    if (segment) {
-      const distanceAlong = Math.abs(destSnap.distanceAlongSegmentMeters - sourceSnap.distanceAlongSegmentMeters);
+  for (const [segmentId, accessPoints] of groups) {
+    const segment = graph.getSegment(segmentId)!;
+    const geometryLength = accessPoints[0].snap.segmentGeometryLengthMeters!;
+    const sorted = [...accessPoints].sort((a, b) => a.alongMeters - b.alongMeters);
+    const unique: AccessPoint[] = [];
+    for (const access of sorted) {
+      const existing = unique.at(-1);
+      if (existing && Math.abs(existing.alongMeters - access.alongMeters) <= 0.5) {
+        routeNodeIds[access.entryIndex] = existing.nodeId;
+      } else {
+        unique.push(access);
+        routeNodeIds[access.entryIndex] = access.nodeId;
+        nodes.push({
+          id: access.nodeId, name: access.nodeName,
+          lat: access.snap.snappedPoint!.latitude, lng: access.snap.snappedPoint!.longitude,
+          type: 'junction',
+        });
+      }
+    }
+
+    const chain = [
+      { nodeId: segment.startNodeId, alongMeters: 0 },
+      ...unique.map((item) => ({ nodeId: item.nodeId, alongMeters: item.alongMeters })),
+      { nodeId: segment.endNodeId, alongMeters: geometryLength },
+    ];
+    for (let index = 0; index < chain.length - 1; index++) {
+      const from = chain[index];
+      const to = chain[index + 1];
+      const fraction = (to.alongMeters - from.alongMeters) / geometryLength;
+      if (!Number.isFinite(fraction) || fraction <= 0) continue;
       segments.push({
-        id: '__route_direct__',
-        name: segment.name,
-        startNodeId,
-        endNodeId: destinationNodeId,
-        distanceMeters: Math.max(1, Math.round(segment.distanceMeters * distanceAlong / sourceSnap.segmentGeometryLengthMeters)),
-        status: 'open',
-        difficulty: segment.difficulty,
-        bidirectional: true,
-        coordinates: slicePolylineBetween(segment.coordinates, sourceSnap.distanceAlongSegmentMeters, destSnap.distanceAlongSegmentMeters),
+        ...segment,
+        id: `${segment.id}__split_${index}`,
+        startNodeId: from.nodeId,
+        endNodeId: to.nodeId,
+        distanceMeters: Math.max(1, segment.distanceMeters * fraction),
+        coordinates: slicePolylineBetween(segment.coordinates, from.alongMeters, to.alongMeters),
       });
     }
   }
 
-  const routingGraph = new TrailGraph({
-    areaName: graph.areaName,
-    region: 'Temporary route graph',
-    disclaimer: graph.disclaimer,
-    nodes,
-    segments,
-  });
-
-  // 4. Compute the optimal path through the augmented graph.
-  const routeResult = planShortestRoute({
-    startNodeId,
-    destinationNodeId,
-    algorithm,
-    graph: routingGraph,
-    walkingSpeedKmH,
-  });
-
-  // Attach snapping metadata
   return {
-    ...routeResult,
-    sourceSnap,
-    destinationSnap: destSnap,
+    graph: new TrailGraph({ areaName: graph.areaName, region: 'Temporary route graph', disclaimer: graph.disclaimer, nodes, segments }),
+    routeNodeIds,
   };
+}
+
+export function planRouteThroughCoordinates(params: PlanRouteThroughCoordinatesParams): RouteResult {
+  const {
+    sourcePoint, destinationPoint, waypoints = [], algorithm, graph,
+    walkingSpeedKmH = 4,
+    maxSnapDistanceMeters = DEFAULT_SNAP_POLICY.maxDistanceMeters,
+  } = params;
+  const selectedPoints = [sourcePoint, ...waypoints, destinationPoint];
+  if (!Number.isFinite(maxSnapDistanceMeters) || maxSnapDistanceMeters <= 0) {
+    return failedRoute('validation_error', 'Maximum trail access distance must be a positive finite number.', algorithm, walkingSpeedKmH);
+  }
+  const invalidIndex = selectedPoints.findIndex((point) => !validCoordinate(point));
+  if (invalidIndex >= 0) {
+    return failedRoute('validation_error', `Selected point ${invalidIndex + 1} is not a valid WGS84 coordinate.`, algorithm, walkingSpeedKmH);
+  }
+  const validation = graph.validate();
+  if (!validation.isValid) {
+    return failedRoute('validation_error', `Trail dataset is invalid: ${validation.errors[0]}`, algorithm, walkingSpeedKmH);
+  }
+
+  const snaps = selectedPoints.map((point) => snapPointToTrailGraph(point, graph, maxSnapDistanceMeters));
+  const rejectedIndex = snaps.findIndex((snap) => !snap.isWithinThreshold);
+  if (rejectedIndex >= 0) {
+    const snap = snaps[rejectedIndex];
+    const label = rejectedIndex === 0 ? 'Starting location' : rejectedIndex === snaps.length - 1 ? 'Destination' : `Waypoint ${rejectedIndex}`;
+    return failedRoute(
+      'out_of_bounds',
+      `${label} is ${Math.round(snap.distanceMeters)}m from the nearest verified open trail, exceeding the ${maxSnapDistanceMeters}m access policy. No off-trail route was invented.`,
+      algorithm, walkingSpeedKmH, snaps
+    );
+  }
+
+  const augmented = buildAugmentedGraph(graph, snaps);
+  const legs: RouteResult[] = [];
+  for (let index = 0; index < augmented.routeNodeIds.length - 1; index++) {
+    const leg = planShortestRoute({
+      startNodeId: augmented.routeNodeIds[index], destinationNodeId: augmented.routeNodeIds[index + 1],
+      algorithm, graph: augmented.graph, walkingSpeedKmH,
+    });
+    if (!leg.success) {
+      return { ...failedRoute(leg.status, `Route leg ${index + 1} failed: ${leg.message}`, algorithm, walkingSpeedKmH, snaps), statistics: leg.statistics };
+    }
+    legs.push(leg);
+  }
+
+  const pathNodeIds: string[] = [];
+  const pathNodes: TrailNode[] = [];
+  const routeCoordinates: [number, number][] = [];
+  for (const leg of legs) {
+    pathNodeIds.push(...(pathNodeIds.length ? leg.pathNodeIds.slice(1) : leg.pathNodeIds));
+    pathNodes.push(...(pathNodes.length ? leg.pathNodes.slice(1) : leg.pathNodes));
+    for (const coordinate of leg.routeCoordinates) {
+      const previous = routeCoordinates.at(-1);
+      if (!previous || Math.abs(previous[0] - coordinate[0]) >= 1e-9 || Math.abs(previous[1] - coordinate[1]) >= 1e-9) routeCoordinates.push(coordinate);
+    }
+  }
+
+  const totalDistanceMeters = legs.reduce((sum, leg) => sum + leg.totalDistanceMeters, 0);
+  return {
+    success: true, status: 'success',
+    message: `Verified route found through ${waypoints.length} waypoint${waypoints.length === 1 ? '' : 's'} using ${algorithm}.`,
+    algorithm, pathNodeIds, pathNodes,
+    pathSegments: legs.flatMap((leg) => leg.pathSegments),
+    steps: legs.flatMap((leg) => leg.steps),
+    totalDistanceMeters,
+    totalDistanceKm: Number((totalDistanceMeters / 1000).toFixed(2)),
+    totalOptimizationCost: legs.reduce((sum, leg) => sum + (leg.totalOptimizationCost ?? leg.totalDistanceMeters), 0),
+    optimizationCostUnit: 'meters',
+    estimatedDurationMinutes: Math.max(1, Math.round((totalDistanceMeters / 1000 / Math.max(0.1, walkingSpeedKmH)) * 60)),
+    walkingSpeedKmH, routeCoordinates,
+    statistics: {
+      executionTimeMs: legs.reduce((sum, leg) => sum + leg.statistics.executionTimeMs, 0),
+      nodesEvaluated: legs.reduce((sum, leg) => sum + leg.statistics.nodesEvaluated, 0),
+      queueOperations: legs.reduce((sum, leg) => sum + leg.statistics.queueOperations, 0),
+    },
+    sourceSnap: snaps[0], destinationSnap: snaps.at(-1), waypointSnaps: snaps.slice(1, -1),
+    waypoints, maxSnapDistanceMeters, datasetId: graph.areaName, datasetVersion: '1',
+  };
+}
+
+export function planRouteFromCoordinates(params: PlanRouteFromCoordinatesParams): RouteResult {
+  return planRouteThroughCoordinates({ ...params, waypoints: [] });
 }

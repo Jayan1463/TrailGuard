@@ -5,6 +5,7 @@
 import { RouteResult } from '../../types/trail';
 
 export function generateGeoJSON(route: RouteResult, routeName?: string): string {
+  validateRouteGeometry(route);
   const name =
     routeName ||
     `TRAILGUARD Route: ${route.pathNodes[0]?.name ?? 'Start'} to ${
@@ -44,6 +45,11 @@ export function generateGeoJSON(route: RouteResult, routeName?: string): string 
           algorithm: route.algorithm,
           segmentCount: route.pathSegments.length,
           executionTimeMs: route.statistics.executionTimeMs,
+          optimizationCost: route.totalOptimizationCost ?? route.totalDistanceMeters,
+          optimizationCostUnit: route.optimizationCostUnit ?? 'meters',
+          maxSnapDistanceMeters: route.maxSnapDistanceMeters,
+          datasetId: route.datasetId,
+          datasetVersion: route.datasetVersion,
         },
       },
       ...(route.pathNodes.length > 0
@@ -77,6 +83,18 @@ export function generateGeoJSON(route: RouteResult, routeName?: string): string 
             },
           ]
         : []),
+      ...(route.waypoints ?? []).map((point, index) => ({
+        type: 'Feature',
+        id: `waypoint-${index + 1}`,
+        geometry: {
+          type: 'Point',
+          coordinates: [point.longitude, point.latitude],
+        },
+        properties: {
+          role: 'waypoint',
+          order: index + 1,
+        },
+      })),
     ],
   };
 
@@ -84,12 +102,24 @@ export function generateGeoJSON(route: RouteResult, routeName?: string): string 
 }
 
 export function generateGPX(route: RouteResult, routeName?: string): string {
+  validateRouteGeometry(route);
   const name =
     routeName ||
     `TRAILGUARD Route: ${route.pathNodes[0]?.name ?? 'Start'} to ${
       route.pathNodes[route.pathNodes.length - 1]?.name ?? 'End'
     }`;
   const timestamp = new Date().toISOString();
+
+  const selectedPoints = [
+    route.sourceSnap?.originalPoint,
+    ...(route.waypoints ?? []),
+    route.destinationSnap?.originalPoint,
+  ].filter((point): point is { latitude: number; longitude: number } => Boolean(point));
+  const selectedWaypointsXml = selectedPoints
+    .map((point, index) =>
+      `  <wpt lat="${point.latitude.toFixed(6)}" lon="${point.longitude.toFixed(6)}"><name>${index === 0 ? 'Selected start' : index === selectedPoints.length - 1 ? 'Selected destination' : `Waypoint ${index}`}</name></wpt>`
+    )
+    .join('\n');
 
   const waypointsXml = route.pathNodes
     .map(
@@ -117,6 +147,7 @@ export function generateGPX(route: RouteResult, routeName?: string): string {
     <time>${timestamp}</time>
   </metadata>
 ${waypointsXml}
+${selectedWaypointsXml}
   <trk>
     <name>${escapeXml(name)}</name>
     <trkseg>
@@ -124,6 +155,17 @@ ${trackpointsXml}
     </trkseg>
   </trk>
 </gpx>`;
+}
+
+function validateRouteGeometry(route: RouteResult): void {
+  if (!route.success || route.routeCoordinates.length < 2) {
+    throw new Error('Cannot export a route without valid connected geometry.');
+  }
+  for (const [latitude, longitude] of route.routeCoordinates) {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+      throw new Error('Cannot export route geometry containing invalid WGS84 coordinates.');
+    }
+  }
 }
 
 function escapeXml(unsafe: string): string {

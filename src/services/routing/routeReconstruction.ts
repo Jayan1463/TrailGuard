@@ -13,6 +13,7 @@
 
 import { TrailGraph, GraphEdge } from '../graph/TrailGraph';
 import { RouteResult, RouteStep, TrailNode, TrailSegment } from '../../types/trail';
+import { haversineDistanceMeters } from '../gis/haversine';
 
 export interface PredecessorInfo {
   predecessorNodeId: string;
@@ -92,6 +93,21 @@ export function reconstructRoute(
       stepCoords = [...stepCoords].reverse();
     }
 
+    const first = stepCoords[0];
+    const last = stepCoords[stepCoords.length - 1];
+    if (!first || !last ||
+      haversineDistanceMeters(fromNode.lat, fromNode.lng, first[0], first[1]) > 5 ||
+      haversineDistanceMeters(toNode.lat, toNode.lng, last[0], last[1]) > 5) {
+      return {
+        success: false, status: 'validation_error',
+        message: `Route geometry for segment "${edge.segment.id}" does not meet its graph endpoints.`,
+        algorithm, pathNodeIds: [], pathNodes: [], pathSegments: [], steps: [],
+        totalDistanceMeters: 0, totalDistanceKm: 0, estimatedDurationMinutes: 0,
+        walkingSpeedKmH, routeCoordinates: [],
+        statistics: { executionTimeMs, nodesEvaluated, queueOperations },
+      };
+    }
+
     steps.push({
       segmentId: edge.segment.id,
       segmentName: edge.segment.name,
@@ -114,8 +130,17 @@ export function reconstructRoute(
         Math.abs(firstNew[0] - lastExisting[0]) < 1e-6 &&
         Math.abs(firstNew[1] - lastExisting[1]) < 1e-6;
 
-      const coordsToAdd = isDuplicate ? stepCoords.slice(1) : stepCoords;
-      continuousCoords.push(...coordsToAdd);
+      if (!isDuplicate) {
+        return {
+          success: false, status: 'validation_error',
+          message: `Route geometry is disconnected before segment "${edge.segment.id}".`,
+          algorithm, pathNodeIds: [], pathNodes: [], pathSegments: [], steps: [],
+          totalDistanceMeters: 0, totalDistanceKm: 0, estimatedDurationMinutes: 0,
+          walkingSpeedKmH, routeCoordinates: [],
+          statistics: { executionTimeMs, nodesEvaluated, queueOperations },
+        };
+      }
+      continuousCoords.push(...stepCoords.slice(1));
     }
   }
 

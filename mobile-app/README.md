@@ -9,12 +9,14 @@ The current application uses Expo SDK 58, React Native 0.88, React 19, and TypeS
 ## What the app includes
 
 - Native interactive map with OpenStreetMap raster tiles.
-- Tap, drag, search, GPS, or manual-coordinate endpoint selection.
+- Tap, drag, search, GPS, or manual-coordinate endpoint and ordered-waypoint selection.
 - Exact point-to-trail-polyline snapping instead of nearest-node-only snapping.
 - A* minimum-cost routing with an admissible geographic heuristic.
 - Independent Dijkstra routing for correctness comparison.
 - Automatic exclusion of closed and restricted trails.
 - Exact reconstruction of the selected segment costs and ordered geometries.
+- Direction-safe temporary splits for one-way and bidirectional trails.
+- Configurable strict access limits of 250 m, 500 m, or 1 km.
 - Visible dashed access lines when a selected pin is off the trail.
 - Saved routes in AsyncStorage.
 - GeoJSON RFC 7946 and GPX 1.1 export through the native share sheet.
@@ -66,17 +68,16 @@ The Trail Network and Offline Maps views are sub-screens opened from Settings or
 
 The entire route calculation follows this order:
 
-1. Validate that start and destination coordinates exist.
-2. Search the geometry of every open trail segment for the closest projected point.
-3. Reject an endpoint when its nearest routable trail is farther than the configured threshold, currently 1,000 metres.
-4. Insert temporary source and destination access nodes at the exact snapped positions.
-5. Split the affected trail cost proportionally between the temporary access node and both original segment endpoints.
-6. If both points lie on the same segment, insert a direct partial-segment edge so the route does not detour through an endpoint.
-7. Run A* or Dijkstra on the augmented usable graph.
-8. Reconstruct the selected ordered edges, orient each geometry in travel direction, and join the polylines without duplicated coordinates.
-9. Sum the exact selected edge costs.
-10. Estimate duration from unrounded metres and the selected walking speed.
-11. Draw the verified trail route and separate dashed access lines from off-trail pins to their snapped locations.
+1. Validate start, ordered waypoints, destination, and the selected maximum access distance.
+2. Search every open trail polyline for each point's closest projection.
+3. Reject any point beyond 250 m, 500 m, or 1 km according to the explicit policy.
+4. Group projected access points by segment and split each affected segment once in geometry order.
+5. Preserve one-way/bidirectional direction and proportional physical costs on every split.
+6. Run A* or Dijkstra for every ordered route leg on the same immutable augmented graph.
+7. Reject the whole request if any leg is disconnected; never invent a connector.
+8. Reconstruct and validate exact directed edges and continuous geometry.
+9. Keep physical distance separate from optimization cost metadata.
+10. Draw selected points, snapped points, dashed non-route access disclosures, waypoints, and verified route geometry.
 
 This design fixes the common error where an arbitrary map point is routed from the nearest graph node even though the nearest trail is between two nodes.
 

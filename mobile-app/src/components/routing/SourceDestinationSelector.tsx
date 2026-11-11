@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowUpDown, LocateFixed, RotateCcw, Route } from 'lucide-react-native';
-import { LatLngPoint, RoutingAlgorithm } from '../../types/trail';
+import { ArrowDown, ArrowUp, ArrowUpDown, LocateFixed, Plus, RotateCcw, Route, X } from 'lucide-react-native';
+import { LatLngPoint, RouteSelectionTarget, RoutingAlgorithm } from '../../types/trail';
 import { formatCoordinates } from '../../services/geocoding/geocodingService';
 import { radii, shadows, ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../theme/ThemeContext';
@@ -11,8 +11,13 @@ interface Props {
   destinationPoint: LatLngPoint | null;
   sourceLabel?: string;
   destinationLabel?: string;
-  selectionMode: 'source' | 'destination';
-  onSetSelectionMode: (mode: 'source' | 'destination') => void;
+  selectionMode: RouteSelectionTarget;
+  onSetSelectionMode: (mode: RouteSelectionTarget) => void;
+  waypoints: LatLngPoint[];
+  onRemoveWaypoint: (index: number) => void;
+  onMoveWaypoint: (index: number, direction: -1 | 1) => void;
+  maxSnapDistanceMeters: number;
+  onChangeMaxSnapDistance: (meters: number) => void;
   onUseCurrentLocation: () => void;
   onSwapEndpoints: () => void;
   onResetEndpoints: () => void;
@@ -83,6 +88,34 @@ export const SourceDestinationSelector: React.FC<Props> = (props) => {
         </TouchableOpacity>
       </View>
 
+      <View style={styles.waypointHeader}>
+        <Text style={styles.waypointTitle}>WAYPOINTS ({props.waypoints.length})</Text>
+        <TouchableOpacity style={[styles.addWaypoint, props.selectionMode === 'waypoint' && styles.addWaypointActive]} onPress={() => props.onSetSelectionMode('waypoint')} accessibilityLabel="Add waypoint on map">
+          <Plus size={14} color={props.selectionMode === 'waypoint' ? '#ffffff' : colors.forest700} />
+          <Text style={[styles.addWaypointText, props.selectionMode === 'waypoint' && styles.addWaypointTextActive]}>{props.selectionMode === 'waypoint' ? 'Tap map' : 'Add'}</Text>
+        </TouchableOpacity>
+      </View>
+      {props.waypoints.map((point, index) => (
+        <View key={`${point.latitude}-${point.longitude}-${index}`} style={styles.waypointRow}>
+          <View style={styles.waypointMarker}><Text style={styles.waypointMarkerText}>{index + 1}</Text></View>
+          <Text style={styles.waypointCoordinate} numberOfLines={1}>{formatCoordinates(point.latitude, point.longitude)}</Text>
+          <TouchableOpacity disabled={index === 0} onPress={() => props.onMoveWaypoint(index, -1)} accessibilityLabel={`Move waypoint ${index + 1} earlier`}><ArrowUp size={16} color={index === 0 ? colors.textLight : colors.textSecondary} /></TouchableOpacity>
+          <TouchableOpacity disabled={index === props.waypoints.length - 1} onPress={() => props.onMoveWaypoint(index, 1)} accessibilityLabel={`Move waypoint ${index + 1} later`}><ArrowDown size={16} color={index === props.waypoints.length - 1 ? colors.textLight : colors.textSecondary} /></TouchableOpacity>
+          <TouchableOpacity onPress={() => props.onRemoveWaypoint(index)} accessibilityLabel={`Remove waypoint ${index + 1}`}><X size={16} color={colors.dangerRed} /></TouchableOpacity>
+        </View>
+      ))}
+
+      <View style={styles.snapPolicyRow}>
+        <View><Text style={styles.waypointTitle}>MAX TRAIL ACCESS</Text><Text style={styles.snapHint}>Strict verified-trail snapping</Text></View>
+        <View style={styles.snapChoices}>
+          {[250, 500, 1000].map((meters) => (
+            <TouchableOpacity key={meters} style={[styles.snapChoice, props.maxSnapDistanceMeters === meters && styles.snapChoiceActive]} onPress={() => props.onChangeMaxSnapDistance(meters)}>
+              <Text style={[styles.snapChoiceText, props.maxSnapDistanceMeters === meters && styles.snapChoiceTextActive]}>{meters < 1000 ? `${meters}m` : '1km'}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
       <View style={styles.actionRow}>
         <TouchableOpacity style={styles.utilityButton} onPress={props.onSwapEndpoints} disabled={!props.sourcePoint || !props.destinationPoint} accessibilityLabel="Swap route endpoints">
           <ArrowUpDown size={17} color={colors.textSecondary} />
@@ -124,6 +157,23 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   endpointLabel: { color: colors.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
   endpointValue: { color: colors.textPrimary, fontSize: 12.5, fontWeight: '600', marginTop: 2 },
   connector: { width: 2, height: 7, backgroundColor: colors.borderDark, marginLeft: 21 },
+  waypointHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 9 },
+  waypointTitle: { color: colors.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
+  addWaypoint: { minHeight: 30, paddingHorizontal: 9, borderRadius: radii.pill, backgroundColor: colors.forest50, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  addWaypointActive: { backgroundColor: colors.forest700 },
+  addWaypointText: { color: colors.forest700, fontSize: 10, fontWeight: '800' },
+  addWaypointTextActive: { color: '#ffffff' },
+  waypointRow: { minHeight: 36, marginTop: 5, paddingHorizontal: 8, borderRadius: 10, backgroundColor: colors.surfaceMuted, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  waypointMarker: { width: 22, height: 22, borderRadius: 8, backgroundColor: colors.warningAmber, alignItems: 'center', justifyContent: 'center' },
+  waypointMarkerText: { color: '#ffffff', fontSize: 10, fontWeight: '800' },
+  waypointCoordinate: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: 10.5, fontWeight: '600' },
+  snapPolicyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 9 },
+  snapHint: { color: colors.textLight, fontSize: 9.5, marginTop: 2 },
+  snapChoices: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: radii.pill, backgroundColor: colors.surfaceMuted },
+  snapChoice: { minWidth: 38, minHeight: 28, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  snapChoiceActive: { backgroundColor: colors.forest700 },
+  snapChoiceText: { color: colors.textSecondary, fontSize: 9.5, fontWeight: '800' },
+  snapChoiceTextActive: { color: '#ffffff' },
   inlineAction: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 11 },
   utilityButton: { height: 44, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },

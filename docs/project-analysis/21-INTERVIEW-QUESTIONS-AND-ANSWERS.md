@@ -66,6 +66,6 @@ Owned/contracted map services, privacy controls, secure secrets/password reset, 
 2. Plan the same Silverpine route with A* and Dijkstra.
 3. Move a mobile endpoint to the middle of an edge and show correct snapping/cost.
 4. Show advanced terrain profile and explain coverage/external-service limits.
-5. Run the 117-test suite and production build.
+5. Run the 126-test suite and production build.
 6. Demonstrate Cube login/timer/tutorials, then honestly distinguish scramble inversion from general solving.
 7. Close with the P0–P3 roadmap and security fixes.

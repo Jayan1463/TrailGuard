@@ -54,9 +54,15 @@ export const SavedRoutesScreen: React.FC<Props> = ({ onLoadRouteToMap }) => {
       steps: [],
       totalDistanceMeters: saved.totalDistanceMeters,
       totalDistanceKm: saved.totalDistanceKm,
+      totalOptimizationCost: saved.totalOptimizationCost ?? saved.totalDistanceMeters,
+      optimizationCostUnit: saved.optimizationCostUnit ?? 'meters',
       estimatedDurationMinutes: saved.estimatedDurationMinutes,
       walkingSpeedKmH: 4,
       routeCoordinates: saved.routeCoordinates,
+      waypoints: saved.waypoints ?? [],
+      maxSnapDistanceMeters: saved.maxSnapDistanceMeters ?? 1000,
+      datasetId: saved.datasetId ?? SAMPLE_TRAIL_NETWORK.areaName,
+      datasetVersion: saved.datasetVersion ?? 'legacy',
       statistics: { executionTimeMs: 0, nodesEvaluated: 0, queueOperations: 0 },
     };
   };

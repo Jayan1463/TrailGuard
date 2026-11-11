@@ -107,14 +107,25 @@ describe('TRAILGUARD Navigation Engine', () => {
       expect(updated.remainingDistanceMeters).toBe(1700);
     });
 
-    it('flags off-route condition when user deviates beyond 65 meters', () => {
+    it('requires consecutive off-route samples before warning', () => {
       const initial = initializeNavigationSession(sampleRoute);
 
       // User wanders 200m away from the route
       const deviatedPoint: LatLngPoint = { latitude: 40.715, longitude: -74.002 };
-      const updated = processLocationUpdate(initial, deviatedPoint, sampleRoute);
+      const first = processLocationUpdate(initial, deviatedPoint, sampleRoute);
+      const updated = processLocationUpdate(first, deviatedPoint, sampleRoute);
 
+      expect(first.isOffRoute).toBe(false);
       expect(updated.isOffRoute).toBe(true);
+    });
+
+    it('uses reported GPS accuracy to avoid a false off-route warning', () => {
+      const initial = initializeNavigationSession(sampleRoute);
+      const noisyPoint: LatLngPoint = { latitude: 40.715, longitude: -74.0048 };
+      const first = processLocationUpdate(initial, noisyPoint, sampleRoute, undefined, undefined, 120);
+      const second = processLocationUpdate(first, noisyPoint, sampleRoute, undefined, undefined, 120);
+      expect(second.isOffRoute).toBe(false);
+      expect(second.consecutiveOffRouteSamples).toBe(0);
     });
 
     it('keeps off-route as false when user remains on corridor', () => {

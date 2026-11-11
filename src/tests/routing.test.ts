@@ -310,4 +310,24 @@ describe('TRAILGUARD Shortest Suitable Trekking Path Planning - Test Suite', () 
       expect(astar.totalDistanceMeters).toBe(dijkstra.totalDistanceMeters);
     }
   });
+
+  it('14. A* scales its heuristic when imported costs are below geographic metres', () => {
+    const imported = new TrailGraph({
+      areaName: 'Imported', region: 'Test', disclaimer: 'Test',
+      nodes: [
+        { id: 'A', name: 'A', lat: 0, lng: 0, type: 'trailhead' },
+        { id: 'B', name: 'B', lat: 1, lng: 0, type: 'junction' },
+        { id: 'D', name: 'D', lat: 0, lng: 0.01, type: 'destination' },
+      ],
+      segments: [
+        { id: 'AD', name: 'Direct', startNodeId: 'A', endNodeId: 'D', distanceMeters: 100, status: 'open', difficulty: 'easy', bidirectional: true, coordinates: [[0, 0], [0, 0.01]] },
+        { id: 'AB', name: 'Imported AB', startNodeId: 'A', endNodeId: 'B', distanceMeters: 1, status: 'open', difficulty: 'easy', bidirectional: true, coordinates: [[0, 0], [1, 0]] },
+        { id: 'BD', name: 'Imported BD', startNodeId: 'B', endNodeId: 'D', distanceMeters: 1, status: 'open', difficulty: 'easy', bidirectional: true, coordinates: [[1, 0], [0, 0.01]] },
+      ],
+    });
+    const astar = findRouteAStar('A', 'D', imported);
+    const dijkstra = findRouteDijkstra('A', 'D', imported);
+    expect(astar.totalDistanceMeters).toBe(2);
+    expect(astar.totalDistanceMeters).toBe(dijkstra.totalDistanceMeters);
+  });
 });
