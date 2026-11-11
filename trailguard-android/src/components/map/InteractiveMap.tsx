@@ -1,3 +1,4 @@
+import type { TrailNetworkDataset } from '../../types/trail';
 /**
  * TRAILGUARD Android: Interactive Map Container
  *
@@ -13,6 +14,7 @@ import { RealRouteResult, LatLngPoint } from '../../types/trail';
 import { colors } from '../../theme/colors';
 
 interface InteractiveMapProps {
+  trailNetwork?: TrailNetworkDataset;
   realRoute: RealRouteResult | null;
   pinA: LatLngPoint | null;
   pinB: LatLngPoint | null;
@@ -32,6 +34,7 @@ interface InteractiveMapProps {
 }
 
 export const InteractiveMap: React.FC<InteractiveMapProps> = ({
+  trailNetwork,
   realRoute,
   pinA,
   pinB,
@@ -73,6 +76,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       <MapRenderer
         ref={mapRef}
         realRoute={realRoute}
+        trailNetwork={trailNetwork}
         pinA={pinA}
         pinB={pinB}
         pinAName={pinAName}

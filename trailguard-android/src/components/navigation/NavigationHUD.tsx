@@ -72,6 +72,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
       {/* TOP GOOGLE MAPS-STYLE NAVIGATION BANNER */}
       <View style={styles.topBannerContainer}>
         {/* Off-Route Alert Bar if user deviated */}
+        {sessionState.hasArrived && <Text accessibilityLiveRegion="polite" style={{padding:16,backgroundColor:'#dcfce7',color:'#14532d',fontWeight:'700'}}>You have reached the route destination.</Text>}
         {sessionState.isOffRoute && (
           <View style={styles.offRouteBanner}>
             <AlertTriangle size={18} color="#ffffff" />

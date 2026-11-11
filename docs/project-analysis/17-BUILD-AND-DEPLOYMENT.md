@@ -26,15 +26,17 @@ npm start -- --tunnel --clear
 
 Scan the QR with the latest compatible Expo Go on iPhone/Android. LAN mode is faster when computer and phone share a reachable network; tunnel mode handles restrictive networks. For store binaries, configure EAS credentials/profiles and produce reviewed iOS/Android builds; no release pipeline is currently committed.
 
-## Advanced TrailGuard (SDK 57)
+## Advanced TrailGuard (SDK 58)
 
 ```bash
 cd trailguard-android
 npm install
-npm start
+npx expo start --clear
+# or, on a restrictive network:
+npx expo start --tunnel --clear
 ```
 
-Its SDK differs from the latest iOS Expo Go described by the original incompatibility screenshot, so use a compatible development build/simulator or upgrade deliberately. The package-local test toolchain is repaired on macOS ARM64 by the explicit matching optional Rolldown binding.
+The package now targets Expo SDK 58 and is compatible with the SDK 58 iOS Expo Go shown in the original incompatibility screenshot. Keep the terminal open while the phone is connected. The package-local test toolchain includes the explicit macOS ARM64 Rolldown binding.
 
 ## Cube API
 

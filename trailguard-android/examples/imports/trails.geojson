@@ -1,0 +1,59 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Steep shortcut",
+        "surface": "scree",
+        "foot": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            0,
+            0.01
+          ],
+          [
+            0.01,
+            0.01
+          ],
+          [
+            0.02,
+            0.01
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Gentle detour",
+        "surface": "gravel",
+        "foot": "yes"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            0,
+            0.01
+          ],
+          [
+            0,
+            0.02
+          ],
+          [
+            0.02,
+            0.02
+          ],
+          [
+            0.02,
+            0.01
+          ]
+        ]
+      }
+    }
+  ]
+}

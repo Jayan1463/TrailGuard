@@ -68,7 +68,7 @@ export const SafetyFeaturesScreen: React.FC = () => {
 
   return (
     <View style={styles.screenContainer}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Screen Title Banner */}
       <View style={styles.header}>

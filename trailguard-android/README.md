@@ -1,8 +1,19 @@
-# TRAILGUARD — Mobile Location, Route Planning and Navigation App
+# TRAILGUARD — Terrain-Aware Mobile Route Planning and Navigation
 
-> **Repair status (11 November 2026):** weighted terrain A* now uses a proved per-request lower-bound heuristic and agrees with Dijkstra in regression tests; unavailable/directed edges are honored; reverse geometry and gain/loss are direction-correct; terrain cost requires complete DEM samples; and off-route warnings require accuracy-aware consecutive observations. Package-local tests pass 87/87. This remains a geographically bounded research prototype—not certified navigation. See [`../docs/REPAIR_AUDIT.md`](../docs/REPAIR_AUDIT.md), [`../docs/TERRAIN_COST_MODEL.md`](../docs/TERRAIN_COST_MODEL.md), and [`../docs/REMAINING_LIMITATIONS.md`](../docs/REMAINING_LIMITATIONS.md).
+> **Current status (11 November 2026):** upgraded to Expo SDK 58 for current iPhone Expo Go compatibility. Mode-aware segment snapping, terrain objectives and sliders, imports, spatial indexing, projected navigation, and configurable terrain map layers are implemented. Package-local verification passes 9 files/101 tests, TypeScript, Expo lint, dependency compatibility, and an iOS Expo export. This remains a research prototype—not certified navigation. See [`../docs/REPAIR_AUDIT.md`](../docs/REPAIR_AUDIT.md), [`../docs/TERRAIN_COST_MODEL.md`](../docs/TERRAIN_COST_MODEL.md), and [`../docs/REMAINING_LIMITATIONS.md`](../docs/REMAINING_LIMITATIONS.md).
 
-**TRAILGUARD** is a genuine Android mobile application built with React Native, Expo, and TypeScript. It provides accurate physical GPS device location detection, worldwide source and destination selection, real road and pedestrian route calculation via the Open Source Routing Machine (OSRM), a Google Maps-like active navigation HUD, and an informational roadmap showcase of 10 upcoming safety features explicitly labeled **“Will be implemented later.”**
+**TRAILGUARD** is an iOS and Android application built with React Native, Expo, and TypeScript. It combines worldwide OSRM routing with a bundled/importable terrain graph, DEM-aware optimization, physical GPS navigation, and a mobile-first map interface.
+
+## Advanced terrain capabilities
+
+- Closest-point snapping to eligible trail segments with correct one-way splitting.
+- Shortest, balanced, easiest, fastest, minimum-ascent, minimum-steepness, vehicle, and custom objectives.
+- Persisted mobile sliders for distance, ascent, descent, steepness, surface, and track-grade preferences.
+- GPX and GeoJSON trail import plus JSON DEM and constrained EPSG:4326 GeoTIFF elevation import.
+- Spatially indexed candidate lookup for imported regional datasets.
+- Projected navigation progress with GPS accuracy, heading, continuity, arrival, and intersection handling.
+- Attributed NASA satellite context and IGN terrain overlays, plus optional configured licensed tile URLs.
+- Maestro settings-flow and Appium multi-touch map-gesture test definitions.
 
 ---
 
@@ -116,51 +127,34 @@ A dedicated tab and screen featuring **10 clean, professional cards**, each cons
 
 ---
 
-## 💻 Exact PowerShell Commands
+## Start on an iPhone or Android phone
 
-Navigate to the project directory:
+Install the latest Expo Go app, place the phone and computer on the same Wi-Fi, then run:
 
-```powershell
-cd trailguard-android
-```
-
-### 1. Install Dependencies
-```powershell
+```bash
+cd /Users/mrithyunjayanm/Projects/SE/trailguard-android
 npm install
+npx expo start --clear
 ```
 
-### 2. Run Test Suite (Vitest)
-```powershell
+Scan the terminal QR with the iPhone Camera app or Expo Go. If LAN discovery is blocked by the router, use the tunnel command instead:
+
+```bash
+npx expo start --tunnel --clear
+```
+
+The terminal must stay open while the app is running. Grant location permission when prompted. Both commands launch the SDK 58 advanced package described in this README.
+
+## Verification commands
+
+```bash
 npm test
-```
-*Executes 41 automated tests covering routing formatters, instruction generators, OSRM responses, error handlers, navigation step progression, off-route detection, and safety feature specification.*
-
-### 3. Verify TypeScript Compilation
-```powershell
-npx tsc --noEmit
+npm run typecheck
+npm run lint -- --quiet
+npx expo install --check
+npx expo export --platform ios --output-dir /tmp/trailguard-ios --clear
 ```
 
-### 4. Launch on Android
-```powershell
-npx expo start --android
-```
-Or start interactive Expo bundler:
-```powershell
-npx expo start
-```
+The automated suite contains 101 tests covering route objectives, directed splitting, DEM behavior, imports/CRS validation, the spatial index, providers, navigation projection, and existing worldwide routing behavior.
 
----
-
-## 📲 Testing on a Physical Android Phone
-
-1. Install **Expo Go** from Google Play Store on your Android phone.
-2. Connect your phone to the same Wi-Fi network as your computer (or connect via USB with USB debugging enabled).
-3. In PowerShell, run:
-   ```powershell
-   npx expo start
-   ```
-4. Open the camera or Expo Go on your Android phone and scan the displayed QR code.
-5. Grant Location Permission when prompted.
-6. Verify your real device GPS position appears with the blue pulsing marker and actual latitude/longitude in the header.
-7. Test selecting endpoints anywhere in the world and calculating genuine routes.
-8. Press **Start Navigation** to experience live Google Maps-like turn guidance.
+For native interaction automation, install Maestro or run an Appium server/device first, then use `npm run test:native:settings` or `npm run test:native:gestures`. These device tests are authored but were not executed on this workstation because no simulator/device runner is installed.

@@ -15,10 +15,10 @@ export const baseColors = {
 };
 
 export const lightColors = {
-  ...baseColors,
+  ...baseColors, forest600: '#047857',
   cardBg: '#ffffff', elevatedBg: '#ffffff', screenBg: '#f4f7f6', surfaceMuted: '#eef3f1',
   border: '#dce5e1', borderDark: '#c7d3ce', textPrimary: '#10211b', textSecondary: '#40544c',
-  textMuted: '#667a72', textLight: '#8ca099', overlay: 'rgba(5, 24, 17, 0.48)',
+  textMuted: '#52675e', textLight: '#60756c', overlay: 'rgba(5, 24, 17, 0.48)',
   tabBar: 'rgba(255,255,255,0.98)', mapControl: 'rgba(255,255,255,0.96)', shadow: '#07140f',
   routeCasing: '#052e22', routePrimary: '#10b981',
 };
@@ -27,16 +27,17 @@ export type ThemeColors = { [K in keyof typeof lightColors]: string };
 
 export const darkColors: ThemeColors = {
   ...baseColors,
-  forest950: '#031b14', forest900: '#073d2e', forest800: '#0a5c45', forest700: '#12a275',
+  forest950: '#031b14', forest900: '#073d2e', forest800: '#0a5c45', forest700: '#047857', forest600: '#34d399',
   forest50: '#102c23', forest100: '#143b2e', navy950: '#050a0e', navy900: '#0d151a',
   navy800: '#18242a', navy700: '#314149', navy600: '#5d7079', navy500: '#84969e',
   navy400: '#a4b1b7', navy300: '#c7d0d4', navy200: '#27353b', navy100: '#1a272d', navy50: '#121d22',
+  infoBlue: '#7dd3fc', warningAmber: '#fbbf24',
   dangerRedLight: '#3a191c', warningAmberLight: '#382817', infoBlueLight: '#112d3d',
   amber50: '#2e2417', amber100: '#382817', crimson50: '#32181b', crimson100: '#3a191c',
   emerald50: '#0e2a22', emerald100: '#153c31', white: '#f8faf9', black: '#000000',
   cardBg: '#111c21', elevatedBg: '#17252b', screenBg: '#091116', surfaceMuted: '#142127',
   border: '#26363d', borderDark: '#35474f', textPrimary: '#f1f7f4', textSecondary: '#c0cec8',
-  textMuted: '#91a39b', textLight: '#70847b', overlay: 'rgba(0, 0, 0, 0.68)',
+  textMuted: '#91a39b', textLight: '#9bafa5', overlay: 'rgba(0, 0, 0, 0.68)',
   tabBar: 'rgba(13,21,26,0.98)', mapControl: 'rgba(17,28,33,0.96)', shadow: '#000000',
   routeCasing: '#031b14', routePrimary: '#34d399',
 };

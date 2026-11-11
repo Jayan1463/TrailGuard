@@ -1,3 +1,4 @@
+import type { DemService } from '../../services/dem/demService';
 /**
  * TRAILGUARD Android: Route Details Bottom Sheet
  *
@@ -41,6 +42,7 @@ import { TerrainIntelligenceCard } from './TerrainIntelligenceCard';
 import { Mountain } from 'lucide-react-native';
 
 interface RouteDetailsSheetProps {
+  demService?: DemService;
   route: RealRouteResult;
   userLocation?: LatLngPoint | null;
   onStartNavigation: () => void;
@@ -51,6 +53,7 @@ interface RouteDetailsSheetProps {
 }
 
 export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
+  demService,
   route,
   userLocation,
   onStartNavigation,
@@ -239,6 +242,7 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
 
               {/* Continuous Elevation Profile Graph */}
               <TerrainProfileCard
+                demService={demService}
                 route={route}
                 userLocation={userLocation}
                 onSelectBenchmark={onSelectBenchmark}

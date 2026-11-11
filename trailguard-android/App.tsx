@@ -64,7 +64,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={styles.appRoot}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Tab Viewport */}
         <View style={styles.content}>

@@ -1,3 +1,4 @@
+import type { TrailNetworkDataset } from '../../types/trail';
 /**
  * TRAILGUARD Android: Native Map Renderer
  *
@@ -15,6 +16,7 @@ import { LatLngPoint, RealRouteResult } from '../../types/trail';
 import WebViewLeafletMap, { WebViewLeafletMapRef } from './WebViewLeafletMap';
 
 export interface MapRendererProps {
+  trailNetwork?: TrailNetworkDataset;
   realRoute?: RealRouteResult | null;
   pinA: LatLngPoint | null;
   pinB: LatLngPoint | null;
@@ -36,13 +38,14 @@ export interface MapRendererRef {
 export const MapRenderer = forwardRef<MapRendererRef, MapRendererProps>(
   (
     {
-      realRoute,
+      trailNetwork,
+  realRoute,
       pinA,
       pinB,
       pinAName = 'Source (A)',
       pinBName = 'Destination (B)',
       userLocation,
-      onMapPress,
+      onMapPress, onPinADragEnd, onPinBDragEnd,
       initialRegion,
     },
     ref
@@ -71,12 +74,15 @@ export const MapRenderer = forwardRef<MapRendererRef, MapRendererProps>(
         <WebViewLeafletMap
           ref={leafletMapRef}
           realRoute={realRoute}
+          trailNetwork={trailNetwork}
           pinA={pinA}
           pinB={pinB}
           pinAName={pinAName}
           pinBName={pinBName}
           userLocation={userLocation}
           onMapPress={onMapPress}
+          onPinADragEnd={onPinADragEnd}
+          onPinBDragEnd={onPinBDragEnd}
           initialCenter={
             initialRegion
               ? { latitude: initialRegion.latitude, longitude: initialRegion.longitude }

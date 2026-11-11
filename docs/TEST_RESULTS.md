@@ -12,13 +12,22 @@ mobile-app: npx tsc --noEmit
 passed
 
 trailguard-android: npm test
-8 files, 87 tests passed
+9 files, 101 tests passed
 
-trailguard-android: npx tsc --noEmit
+trailguard-android: npm run typecheck
 passed
 
+trailguard-android: npm run lint -- --quiet
+passed
+
+trailguard-android: npx expo install --check
+dependencies are up to date for Expo SDK 58
+
+trailguard-android: npx expo export --platform ios --clear
+passed; 2,745 modules bundled into a 6 MB Hermes bundle
+
 repository root: npm test
-10 files, 126 tests passed
+11 files, 140 tests passed
 
 repository root: npm run build
 passed; 1,648 modules transformed
@@ -35,11 +44,15 @@ The advanced standalone Rolldown failure was repaired by declaring the architect
 - Separate optimization cost and physical distance.
 - GeoJSON waypoint ordering/metadata.
 - Root and mobile A*/Dijkstra agreement with cost/metre mismatch.
-- Terrain A*/Dijkstra agreement for shortest/easiest/balanced profiles.
+- Terrain A*/Dijkstra agreement for every supported objective.
 - Reverse terrain geometry starts/ends at snapped directed endpoints.
 - Finite terrain weighted costs and full DEM coverage.
 - DEM sampling interval and NoData discontinuity handling through service behavior.
-- Navigation requires consecutive off-route samples and respects GPS accuracy.
+- Mode-aware interior segment snapping and partial-edge costs.
+- GPX, GeoJSON, JSON DEM, and real GeoTIFF decoding/CRS rejection cases.
+- A 40,000-entry spatial-index query and bounded visit count.
+- Projected navigation progress, arrival, intersection matching, and GPS-accuracy handling.
+- Map-provider validation and attribution requirements.
 
 ## Performance observation
 
@@ -52,6 +65,4 @@ No honest pre-repair benchmark was captured, so these are current baselines, not
 
 ## Not yet verified
 
-No Playwright/native E2E run, device gesture automation, physical iPhone run, EAS/store build, real-trail ground truth, accessibility audit, load test, or external-service SLA test was completed. Unit/type/build success must not be read as those forms of certification.
-
-`npx expo lint` was attempted in both Expo packages. Neither had an ESLint configuration or installed lint dependencies, and offline package installation could not complete; the partial manifest edits were rolled back. Lint is therefore **not verified**. TypeScript and all registered test/build checks do pass.
+The advanced package includes Maestro and Appium native flows, but no physical-device/simulator gesture run, physical iPhone run, EAS/store build, real-trail ground truth, accessibility audit, load test, or external-service SLA test was completed. Unit/type/lint/export success must not be read as those forms of certification.

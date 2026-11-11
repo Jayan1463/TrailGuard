@@ -155,7 +155,7 @@ export type TravelMode =
   | 'motorcycle'
   | 'mountainBike';
 
-export type RouteProfileType = 'shortest' | 'easiest' | 'balanced' | 'vehicle';
+export type RouteProfileType = 'shortest' | 'easiest' | 'balanced' | 'vehicle' | 'fastest' | 'minimumAscent' | 'minimumSteepness' | 'custom';
 
 export interface RouteSurfaceBreakdown {
   trailPercent: number;
@@ -173,7 +173,7 @@ export interface TerrainRouteChoice {
   totalDistanceMeters: number;
   totalDistanceKm: number;
   totalOptimizationCost: number;
-  optimizationCostUnit: 'weighted_meters';
+  optimizationCostUnit: 'weighted_meters' | 'seconds' | 'ascent_meters' | 'max_grade_percent' | 'meters';
   estimatedDurationMinutes: number;
   elevationGainMeters: number;
   elevationLossMeters: number;
@@ -279,6 +279,12 @@ export interface NavigationSessionState {
   lastKnownHeading?: number;
   lastKnownSpeedMs?: number;
   consecutiveOffRouteSamples?: number;
+  progressMeters?: number;
+  matchedSegmentIndex?: number;
+  projectedLocation?: LatLngPoint;
+  lastFixTimeMs?: number;
+  lastFixLocation?: LatLngPoint;
+  hasArrived?: boolean;
 }
 
 export interface FutureFeatureItem {

@@ -29,11 +29,12 @@ import {
   ChevronUp,
 } from 'lucide-react-native';
 import { LatLngPoint, RealRouteResult } from '../../types/trail';
-import { demService, BENCHMARK_LANDMARKS } from '../../services/dem/demService';
+import { demService as defaultDemService, DemService, BENCHMARK_LANDMARKS } from '../../services/dem/demService';
 import { TerrainSummary } from '../../types/dem';
 import { colors } from '../../theme/colors';
 
 interface TerrainProfileCardProps {
+  demService?: DemService;
   route?: RealRouteResult | null;
   userLocation?: LatLngPoint | null;
   onSelectBenchmark?: (coord: LatLngPoint, name: string) => void;
@@ -41,6 +42,7 @@ interface TerrainProfileCardProps {
 }
 
 export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
+  demService = defaultDemService,
   route,
   userLocation,
   onSelectBenchmark,
@@ -54,13 +56,13 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
       return demService.generateRouteProfile([]);
     }
     return demService.generateRouteProfile(route.routeCoordinates);
-  }, [route]);
+  }, [route, demService]);
 
   // Current user elevation lookup if inside study area
   const userElevation = useMemo(() => {
     if (!userLocation) return null;
     return demService.getElevationAtPoint(userLocation);
-  }, [userLocation]);
+  }, [userLocation, demService]);
 
   // Build SVG path for elevation profile
   const { svgPath, fillPath, chartWidth, chartHeight, minE, maxE } = useMemo(() => {

@@ -22,7 +22,7 @@
 - Lucide React Native and React Native SVG: icons/vector rendering.
 - Vitest 2.1: pure TypeScript service tests.
 
-## Advanced Android SDK 57
+## Advanced Mobile SDK 58
 
 - Expo 57.0.27, React Native 0.86.3, React 19.2.3.
 - React Native Maps plus WebView/Leaflet bridge for platform-specific rendering.
@@ -52,4 +52,4 @@
 
 ## Compatibility boundaries
 
-The two mobile TrailGuard packages use different Expo/React Native versions and cannot safely share one `node_modules`. The root uses React 18 while Expo packages use React 19. Cube client and advanced Android use SDK 57; the active mobile app uses SDK 58. Package-local commands must run from the owning directory.
+The mobile packages keep independent `node_modules` and package-local commands. Both TrailGuard packages now target SDK 58; the Cube client remains on SDK 57, and the root web package uses its own React toolchain.

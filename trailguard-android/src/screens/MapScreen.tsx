@@ -9,7 +9,7 @@
  * - Guaranteed visible map on both location selection and navigation screens.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -34,9 +34,9 @@ import { TerrainProfileCard } from '../components/terrain/TerrainProfileCard';
 import { locationService } from '../services/location/locationService';
 import { geocodingService } from '../services/geocoding/geocodingService';
 import { realRoutingService } from '../services/routing/realRoutingService';
-import { terrainRoutingEngine } from '../services/routing/terrainRoutingEngine';
+import { TerrainRoutingEngine, alpineDataset } from '../services/routing/terrainRoutingEngine';
 import { navigationEngine } from '../services/navigation/navigationEngine';
-import { demService, BENCHMARK_LANDMARKS } from '../services/dem/demService';
+import { demService as bundledDemService, BENCHMARK_LANDMARKS } from '../services/dem/demService';
 import {
   LatLngPoint,
   RealRouteResult,
@@ -45,6 +45,9 @@ import {
   NavigationSessionState,
   GeocodingResult,
 } from '../types/trail';
+import { TerrainSettingsPanel } from '../components/terrain/TerrainSettingsPanel';
+import { DEFAULT_TERRAIN_SETTINGS, loadTerrainSettings } from '../services/storage/terrainSettings';
+import { ImportedWorkspace, loadImportedWorkspace } from '../services/import/importStorage';
 import { colors } from '../theme/colors';
 
 interface MapScreenProps {
@@ -52,6 +55,16 @@ interface MapScreenProps {
 }
 
 export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
+  const [settings, setSettings] = useState(DEFAULT_TERRAIN_SETTINGS);
+  const [workspace, setWorkspace] = useState<ImportedWorkspace>({});
+  const [activeDataset, setActiveDataset] = useState(alpineDataset);
+  const [demService, setDemService] = useState(bundledDemService);
+  const terrainRoutingEngine = useMemo(() => new TerrainRoutingEngine(activeDataset,demService), [activeDataset,demService]);
+  useEffect(() => {
+    loadTerrainSettings().then(setSettings).catch(() => Alert.alert('Settings unavailable','Saved terrain settings could not be read. Defaults are active.'));
+    loadImportedWorkspace().then(({workspace,dem,dataset}) => {setWorkspace(workspace);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);})
+      .catch(() => Alert.alert('Import unavailable','Saved terrain data could not be read. Bundled data is active.'));
+  }, []);
   // Source (A) and Destination (B) Pin States - initialized to null
   const [pinA, setPinA] = useState<LatLngPoint | null>(initialRoute?.sourcePoint || null);
   const [pinB, setPinB] = useState<LatLngPoint | null>(initialRoute?.destinationPoint || null);
@@ -84,26 +97,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
   const [isNavigating, setIsNavigating] = useState(false);
   const [navigationSession, setNavigationSession] = useState<NavigationSessionState | null>(null);
 
+  const navigationRouteRef = useRef(realRoute);
+  useEffect(() => { navigationRouteRef.current = realRoute; }, [realRoute]);
+
   // Live Location Subscription Ref during navigation
   const navLocationUnsubscribeRef = useRef<(() => void) | null>(null);
-
-  // Acquire real device location on mount
-  useEffect(() => {
-    initDeviceLocation();
-    return () => {
-      if (navLocationUnsubscribeRef.current) {
-        navLocationUnsubscribeRef.current();
-      }
-    };
-  }, []);
-
-  const initDeviceLocation = async () => {
-    const status = await locationService.checkPermission();
-    setPermissionStatus(status);
-    if (status === 'granted') {
-      fetchPhysicalGPSLocation(false);
-    }
-  };
 
   const handleRequestPermission = async () => {
     const granted = await locationService.requestPermission();
@@ -296,6 +294,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
 
       try {
         const multiResult = terrainRoutingEngine.calculateMultiChoiceRoutes({
+          profile: settings.profile === 'auto' ? undefined : settings.profile, customWeights: settings.weights,
           sourcePoint: pinA,
           destinationPoint: pinB,
           sourceName: pinAName,
@@ -429,6 +428,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
 
     try {
       const multiResult = terrainRoutingEngine.calculateMultiChoiceRoutes({
+          profile: settings.profile === 'auto' ? undefined : settings.profile, customWeights: settings.weights,
         sourcePoint: startCoord,
         destinationPoint: endCoord,
         sourceName: 'Les Houches Trailhead (Alps)',
@@ -491,16 +491,17 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
     // Start live physical GPS subscription
     try {
       const unsub = await locationService.watchDeviceLocation(
-        (updatedLoc, heading, speed) => {
+        (updatedLoc, heading, speed, accuracy) => {
           setUserLocation(updatedLoc);
           setNavigationSession((prev) => {
-            if (!prev || !prev.isActive) return prev;
+            if (!prev || !prev.isActive || !navigationRouteRef.current) return prev;
             return navigationEngine.processLocationUpdate(
               prev,
               updatedLoc,
-              realRoute,
+              navigationRouteRef.current,
               heading,
-              speed
+              speed,
+              accuracy
             );
           });
         },
@@ -532,6 +533,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
 
     if (terrainRoutingEngine.isInsideCoverage(userLocation) && terrainRoutingEngine.isInsideCoverage(pinB)) {
       const multi = terrainRoutingEngine.calculateMultiChoiceRoutes({
+          profile: settings.profile === 'auto' ? undefined : settings.profile, customWeights: settings.weights,
         sourcePoint: userLocation,
         destinationPoint: pinB,
         sourceName: 'Current Position',
@@ -586,9 +588,19 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
     }
   };
 
+  // Subscribe to asynchronous permission/GPS results, with unmount cancellation.
+  useEffect(() => {
+    let active = true;
+    locationService.checkPermission().then(async status => {
+      if(!active)return; setPermissionStatus(status);
+      if(status==='granted') { const location=await locationService.getCurrentPosition(); if(active&&location)setUserLocation(location); }
+    }).catch(() => { if(active)setPermissionStatus('denied'); });
+    return () => { active=false; navLocationUnsubscribeRef.current?.(); };
+  }, []);
+
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle="dark-content" />
       
       {/* Hide standard header during active navigation for full-screen immersive HUD */}
       {!isNavigating && (
@@ -639,6 +651,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
       {/* Interactive Map Viewport (Takes full space on Navigation, flex on selection) */}
       <View style={styles.mapContainer}>
         <InteractiveMap
+          trailNetwork={activeDataset === alpineDataset ? undefined : activeDataset}
           realRoute={realRoute}
           pinA={pinA}
           pinB={pinB}
@@ -672,6 +685,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
       {/* Bottom Sheet for Calculated Route (When not actively navigating) */}
       {!isNavigating && realRoute && realRoute.success && (
         <RouteDetailsSheet
+          demService={demService}
           route={realRoute}
           userLocation={userLocation}
           onStartNavigation={handleStartNavigation}
@@ -693,31 +707,37 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
             <View style={styles.modalHeader}>
               <View style={styles.modalHeaderTitleRow}>
                 <Mountain size={20} color="#15803d" />
-                <Text style={styles.modalTitle}>DEM Terrain & Study Area</Text>
+                <Text style={styles.modalTitle}>Terrain tools</Text>
               </View>
-              <TouchableOpacity onPress={() => setIsDemModalOpen(false)} style={styles.closeBtn}>
+              <TouchableOpacity testID="close-terrain-tools" accessibilityLabel="Close terrain tools" onPress={() => setIsDemModalOpen(false)} style={styles.closeBtn}>
                 <X size={20} color="#64748b" />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} onSettings={(value) => {setSettings(value);setRealRoute(null);}} onImport={(value,dem,dataset) => {
+                handleEndNavigation();setWorkspace(value);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);setRealRoute(null);
+                setPinA(null);setPinB(null);setPinAName('Not selected');setPinBName('Not selected');
+              }} />}
+
               <View style={styles.datasetInfoBanner}>
-                <Text style={styles.datasetInfoTitle}>Copernicus DEM GLO-30 (30m Resolution)</Text>
+                <Text style={styles.datasetInfoTitle}>{demService.getMetadata().dataset}</Text>
                 <Text style={styles.datasetInfoText}>
-                  Genuine Digital Elevation Model raster provided by the European Space Agency & Airbus Defence.
-                  Study area covers Mont Blanc & Chamonix Valley [45.75°N–46.00°N, 6.70°E–7.05°E] in EPSG:4326.
+                  {demService.getMetadata().source} · {demService.getMetadata().crs}. Imported data requires independent field verification.
                 </Text>
               </View>
 
               {/* Action Preset Button */}
               <TouchableOpacity
                 style={styles.montBlancPresetBtn}
+                testID="load-mont-blanc-preset"
+                disabled={Boolean(workspace.dem || workspace.trailText)}
                 onPress={handleLoadMontBlancPreset}
                 activeOpacity={0.8}
               >
                 <CheckCircle size={16} color="#ffffff" />
                 <Text style={styles.montBlancPresetText}>
-                  Plan Mont Blanc Route (View DEM Profile)
+                  {workspace.dem || workspace.trailText ? 'Restore bundled data to use the Mont Blanc preset' : 'Plan Mont Blanc Route (View DEM Profile)'}
                 </Text>
               </TouchableOpacity>
 
@@ -795,8 +815,8 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 16,
-    maxHeight: '85%',
+    padding: 12,
+    maxHeight: '92%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,

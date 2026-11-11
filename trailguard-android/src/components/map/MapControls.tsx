@@ -27,6 +27,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
       {onOpenDEM && (
         <TouchableOpacity
           style={[styles.button, styles.demButton]}
+          testID="open-terrain-tools"
           onPress={onOpenDEM}
           activeOpacity={0.8}
           accessibilityLabel="Open DEM Terrain Analysis & Study Area"
@@ -82,8 +83,8 @@ const styles = StyleSheet.create({
     zIndex: 25,
   },
   button: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: 20,
     backgroundColor: '#ffffff',
     justifyContent: 'center',

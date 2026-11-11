@@ -28,6 +28,10 @@ Trekking terrain penalty contains direction-aware ascent and descent terms plus 
 - `shortest`: distance weight 1; terrain/surface/track preference weights 0. Mandatory access and grade restrictions still apply.
 - `easiest`: lower distance importance and strong ascent, descent, roughness, and track-grade penalties.
 - `balanced`: distance remains important while terrain/roughness change selection.
+- `fastest`: minimizes modeled traversal seconds using the mode, grade, surface, and DEM samples.
+- `minimumAscent`: minimizes accumulated positive elevation change while retaining a small distance tie-breaker.
+- `minimumSteepness`: minimizes the maximum sampled grade with distance as a tie-breaker.
+- `custom`: uses validated, persisted distance, ascent, descent, steepness, surface, and track-grade weights from the mobile settings panel.
 - `vehicle`: prioritizes physically eligible, better-grade vehicle tracks.
 
 These profiles are policy choices, not universal scientific truth. `safer` is not claimed because the dataset has no verified dynamic hazard/risk feed.
@@ -38,8 +42,8 @@ DEM lookup uses EPSG:4326 bounds and bilinear interpolation. Route/edge profiles
 
 ## Heuristic lower bound
 
-Weighted costs can be below one cost-unit per physical metre, so raw Haversine metres are not always admissible. Before A*, the engine evaluates eligible directed edges and chooses the minimum `edgeCost / endpointHaversineDistance`. The heuristic is Haversine multiplied by this lower bound. Automated tests compare its result against zero-heuristic Dijkstra for shortest/easiest/balanced profiles.
+Weighted costs can be below one cost-unit per physical metre, so raw Haversine metres are not always admissible. Before A*, the engine evaluates eligible directed edges and chooses the minimum `edgeCost / endpointHaversineDistance`. The heuristic is Haversine multiplied by this lower bound. Automated tests compare the supported objectives against zero-heuristic Dijkstra.
 
 ## Limitations
 
-The cost model uses a research dataset and heuristic preference coefficients. It is not a legal-access authority, dynamic hazard model, or certified vehicle/trek safety model. Custom UI sliders, minimum-ascent/fastest objectives, and uncertainty propagation are not yet implemented; see `REMAINING_LIMITATIONS.md`.
+The cost model uses research datasets and heuristic preference coefficients. It is not a legal-access authority, dynamic hazard model, or certified vehicle/trek safety model. Custom weights describe user preference rather than calibrated personal risk. See `REMAINING_LIMITATIONS.md` for production boundaries.

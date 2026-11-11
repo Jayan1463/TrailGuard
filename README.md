@@ -6,7 +6,7 @@ This repository is a **multi-project workspace**, not one deployable application
 
 1. **Root TrailGuard Web** (`src/`) — React 18/Vite/Leaflet shortest suitable trekking-route demonstrator using the synthetic Silverpine dataset.
 2. **TrailGuard Mobile** (`mobile-app/`) — Expo SDK 58 iOS/Android app with segment-level snapping, augmented-graph A*/Dijkstra routing, GPS, saved routes, export, themes, and native map rendering. This is the package used by the current iPhone QR workflow.
-3. **TrailGuard Advanced Android** (`trailguard-android/`) — Expo SDK 57 research prototype combining worldwide OSRM routing, active navigation, a Mont Blanc OSM trail graph, Copernicus DEM terrain analysis, transport-mode restrictions, and route alternatives.
+3. **TrailGuard Advanced Mobile** (`trailguard-android/`) — Expo SDK 58 research prototype combining worldwide OSRM routing, active navigation, a Mont Blanc OSM trail graph, importable trail/DEM data, terrain objectives, transport-mode restrictions, and route alternatives.
 4. **Cube Solver Client** (`frontend/`) — Expo SDK 57 React Native client with authentication screens, 3D WebView cube, timer, tutorials, statistics, challenges, notifications, and admin UI.
 5. **Cube Solver API** (`backend/`, `database/`) — Express/TypeScript REST API with JWT authentication, MySQL schema, in-memory fallback, cube utilities, solve history, statistics, tutorials, challenges, notifications, and administration.
 
@@ -83,7 +83,7 @@ npm install
 npm start
 ```
 
-This package declares Expo SDK 57 and depends on live OSRM/Photon/Nominatim services for worldwide routing and search.
+This package declares Expo SDK 58 and depends on live OSRM/Photon/Nominatim services for worldwide routing and search. Its bundled/imported terrain graph can route locally once data is available.
 
 ### Cube Solver API
 
@@ -109,12 +109,12 @@ Set `EXPO_PUBLIC_API_URL` to the reachable API origin. A physical phone cannot u
 
 Executed from the current checkout:
 
-- Root `npm test`: **10 files, 126 tests passed**. The root Vitest discovery includes root, `mobile-app`, and `trailguard-android` test files.
+- Root `npm test`: **11 files, 140 tests passed**. The root Vitest discovery includes root, `mobile-app`, and `trailguard-android` test files.
 - Root `npm run build`: **passed**, 1,648 modules transformed; JavaScript bundle 381.83 kB before gzip and 112.38 kB gzip.
 - `mobile-app`: **25 tests passed** and `npx tsc --noEmit` passed.
 - `backend`: `npm run build` passed.
 - `frontend`: `npx tsc --noEmit` passed.
-- `trailguard-android`: package-local `npm test` now passes **8 files and 87 tests** after adding the matching macOS ARM64 Rolldown binding; `npx tsc --noEmit` also passes.
+- `trailguard-android`: package-local `npm test` passes **9 files and 101 tests**; `npm run typecheck`, `npm run lint -- --quiet`, and the iOS Expo export also pass.
 
 ## Safety and accuracy boundaries
 
@@ -130,7 +130,7 @@ Documented names only; real values are intentionally excluded:
 
 - Backend: `PORT`, `NODE_ENV`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`, `JWT_EXPIRES_IN`.
 - Cube client: `EXPO_PUBLIC_API_URL`.
-- TrailGuard packages currently declare no required environment variables.
+- TrailGuard requires no secret environment variables. The advanced package optionally accepts public `EXPO_PUBLIC_*` tile-provider URL and attribution values documented in `trailguard-android/.env.example`.
 
 ## License status
 

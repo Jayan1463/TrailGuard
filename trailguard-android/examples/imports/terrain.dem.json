@@ -1,0 +1,35 @@
+{
+  "dataset": "Synthetic import fixture",
+  "source": "TrailGuard test fixture - not real terrain",
+  "crs": "EPSG:4326",
+  "bounds": {
+    "minLat": 0,
+    "maxLat": 0.02,
+    "minLon": 0,
+    "maxLon": 0.02
+  },
+  "dimensions": {
+    "rows": 3,
+    "cols": 3
+  },
+  "resolutionMeters": 1113,
+  "verticalAccuracyMeters": 0,
+  "nodataValue": -9999,
+  "elevations": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      700,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ]
+  ]
+}

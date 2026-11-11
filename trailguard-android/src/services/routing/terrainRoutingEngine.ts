@@ -32,12 +32,17 @@ import {
 } from '../../types/trail';
 import { haversineDistanceMeters } from '../gis/haversine';
 import { PriorityQueue } from '../graph/PriorityQueue';
-import { demService } from '../dem/demService';
+import { demService, DemService } from '../dem/demService';
+
+import { SpatialIndex } from '../gis/SpatialIndex';
+import { closestPointOnPolyline, slicePolylineBetween } from '../gis/polyline';
+
+interface SegmentSnap { node: TrailNode; distanceMeters: number; segment: TrailSegment; along: number; length: number }
 
 // Import the verified real OSM & Copernicus DEM alpine trail network
 import alpineDatasetRaw from '../../data/trails/alpineTrailNetwork.json';
 
-const alpineDataset = (alpineDatasetRaw as unknown) as TrailNetworkDataset;
+export const alpineDataset = (alpineDatasetRaw as unknown) as TrailNetworkDataset;
 
 /**
  * Configurable weights for terrain-cost calculations.
@@ -52,6 +57,10 @@ export interface TerrainRoutingWeights {
 }
 
 export const DEFAULT_WEIGHT_PROFILES: Record<RouteProfileType, TerrainRoutingWeights> = {
+  fastest: { distanceWeight: 1, slopeAscentWeight: 0, slopeDescentWeight: 0, surfaceRoughnessWeight: 0, vehicleTrackGradeWeight: 0 },
+  minimumAscent: { distanceWeight: 0, slopeAscentWeight: 1, slopeDescentWeight: 0, surfaceRoughnessWeight: 0, vehicleTrackGradeWeight: 0 },
+  minimumSteepness: { distanceWeight: 0, slopeAscentWeight: 1, slopeDescentWeight: 0, surfaceRoughnessWeight: 0, vehicleTrackGradeWeight: 0 },
+  custom: { distanceWeight: 1, slopeAscentWeight: 1, slopeDescentWeight: 1, surfaceRoughnessWeight: 1, vehicleTrackGradeWeight: 1 },
   // Shortest: purely minimizes distance subject to valid access restrictions
   shortest: {
     distanceWeight: 1.0,
@@ -88,6 +97,8 @@ export const DEFAULT_WEIGHT_PROFILES: Record<RouteProfileType, TerrainRoutingWei
 
 export class TerrainRoutingEngine {
   private dataset: TrailNetworkDataset;
+  private spatialIndex: SpatialIndex<TrailSegment>;
+  private customWeights = DEFAULT_WEIGHT_PROFILES.custom;
   private nodeMap: Map<string, TrailNode> = new Map();
   private adjacencyList: Map<string, Array<{ targetId: string; segment: TrailSegment }>> = new Map();
   private terrainProfileCache = new Map<string, { gain: number; loss: number; maxSlopePercent: number; averageSlopePercent: number } | null>();
@@ -104,7 +115,7 @@ export class TerrainRoutingEngine {
     if (this.terrainProfileCache.has(key)) return this.terrainProfileCache.get(key)!;
     const forward = segment.startNodeId === fromNode.id;
     const coordinates = forward ? segment.coordinates : [...segment.coordinates].reverse();
-    const summary = demService.generateRouteProfile(coordinates, 30);
+    const summary = this.dem.generateRouteProfile(coordinates, 30);
     const result = summary.hasCoverage && summary.coveragePercent === 100 && summary.profilePoints.length >= 2
       ? {
           gain: summary.elevationGainMeters,
@@ -117,9 +128,13 @@ export class TerrainRoutingEngine {
     return result;
   }
 
-  constructor(dataset: TrailNetworkDataset = alpineDataset) {
-    this.dataset = dataset;
+  constructor(dataset: TrailNetworkDataset = alpineDataset, private dem: DemService = demService) {
+    this.dataset = {...dataset, nodes:dataset.nodes.map(n => ({...n, elevationMeters:this.dem.getElevationAtPoint({latitude:n.lat,longitude:n.lng}).elevationMeters ?? n.elevationMeters}))};
     this.buildGraph();
+    this.spatialIndex = new SpatialIndex(dataset.segments.filter(s => s.coordinates.length >= 2).map(value => ({
+      value, minLat: Math.min(...value.coordinates.map(p => p[0])), maxLat: Math.max(...value.coordinates.map(p => p[0])),
+      minLon: Math.min(...value.coordinates.map(p => p[1])), maxLon: Math.max(...value.coordinates.map(p => p[1])),
+    })));
   }
 
   private buildGraph(): void {
@@ -153,16 +168,14 @@ export class TerrainRoutingEngine {
       areaName: this.dataset.areaName,
       region: this.dataset.region,
       bounds: (this.dataset as any).bounds || {
-        minLat: 45.876,
-        maxLat: 45.915,
-        minLon: 6.795,
-        maxLon: 6.875,
+        minLat: Math.min(...this.dataset.nodes.map(n => n.lat)), maxLat: Math.max(...this.dataset.nodes.map(n => n.lat)),
+        minLon: Math.min(...this.dataset.nodes.map(n => n.lng)), maxLon: Math.max(...this.dataset.nodes.map(n => n.lng)),
       },
       totalNodes: this.dataset.nodes.length,
       totalSegments: this.dataset.segments.length,
       datasetInfo: {
-        dem: 'Copernicus DEM GLO-30 (30m resolution, EPSG:4326)',
-        trailNetwork: 'OpenStreetMap (OSM) Verified Ways & Tracks',
+        dem: this.dem.getMetadata().dataset,
+        trailNetwork: this.dataset.areaName,
       },
     };
   }
@@ -191,7 +204,8 @@ export class TerrainRoutingEngine {
     toNode: TrailNode,
     mode: TerrainTransportationMode
   ): boolean {
-    const access = (segment as any).access;
+    if ((segment.status ?? 'open') !== 'open') return false;
+    const access = segment.access;
     if (access && access[mode] === false) {
       return false;
     }
@@ -202,9 +216,9 @@ export class TerrainRoutingEngine {
     if (fromElev === null || toElev === null) return false;
     const elevDiff = toElev - fromElev;
     const slope = d > 0 ? elevDiff / d : 0;
-    const absSlope = Number.isFinite(segment.slopePercent)
-      ? Math.abs(segment.slopePercent!) / 100
-      : Math.abs(slope);
+    const terrain = this.getDirectionalTerrain(segment, fromNode, toNode);
+    if (!terrain) return false;
+    const absSlope = Math.max(terrain.maxSlopePercent / 100, Math.abs(segment.slopePercent ?? 0) / 100, Math.abs(slope));
     const surf = (segment.surface || 'ground').toLowerCase();
     const hw = (segment.highway || '').toLowerCase();
     const tracktype = (segment.tracktype || '').toLowerCase();
@@ -251,36 +265,57 @@ export class TerrainRoutingEngine {
    * accessible for the selected transportation mode. Enforces realistic trailhead distances:
    * <= 500m for trekking / mountain bike, <= 600m for 4x4 vehicles / motorcycles.
    */
-  public snapPointToNetwork(
-    point: LatLngPoint,
-    maxSnapMeters?: number,
-    mode: TerrainTransportationMode = 'trekking'
-  ): { node: TrailNode; distanceMeters: number } | null {
-    const threshold =
-      maxSnapMeters !== undefined
-        ? maxSnapMeters
-        : (mode === 'jeep' || mode === 'motorcycle' ? 600 : 500);
+  public snapPointToNetwork(point: LatLngPoint, maxSnapMeters?: number, mode: TerrainTransportationMode = 'trekking'): SegmentSnap | null {
+    const threshold = maxSnapMeters ?? (mode === 'jeep' || mode === 'motorcycle' ? 600 : 500);
+    if (!Number.isFinite(threshold) || threshold < 0 || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return null;
+    let best: SegmentSnap | null = null;
+    for (const segment of this.spatialIndex.near(point.latitude, point.longitude, threshold)) {
+      const from = this.nodeMap.get(segment.startNodeId), to = this.nodeMap.get(segment.endNodeId);
+      if (!from || !to || !this.isEdgeAccessibleForMode(segment, from, to, mode)) continue;
+      const projection = closestPointOnPolyline(point, segment.coordinates);
+      if (projection.distanceMeters > threshold || (best && projection.distanceMeters >= best.distanceMeters)) continue;
+      const length = segment.coordinates.slice(1).reduce((sum, p, i) => sum + haversineDistanceMeters(...segment.coordinates[i], ...p), 0);
+      const along = projection.distanceAlongMeters;
+      const node = along < 0.01 ? from : length - along < 0.01 ? to : {
+        id: `__snap_${segment.id}_${along.toFixed(6)}`, name: `On ${segment.name}`, type: 'junction' as const,
+        lat: projection.point.latitude, lng: projection.point.longitude,
+        elevationMeters: this.dem.getElevationAtPoint(projection.point).elevationMeters ?? undefined,
+      };
+      best = {node, distanceMeters: projection.distanceMeters, segment, along, length};
+    }
+    return best;
+  }
 
-    let closestNode: TrailNode | null = null;
-    let minDistance = Infinity;
-
-    for (const node of this.dataset.nodes) {
-      // Vertex must connect to at least one accessible trail for the mode
-      if (!this.isNodeAccessibleForMode(node.id, mode)) {
-        continue;
-      }
-
-      const d = haversineDistanceMeters(point.latitude, point.longitude, node.lat, node.lng);
-      if (d < minDistance) {
-        minDistance = d;
-        closestNode = node;
+  /** Request-local graph; split each touched edge once, preserving directed access. */
+  private prepare(sourcePoint: LatLngPoint, destinationPoint: LatLngPoint, mode: TerrainTransportationMode) {
+    const a = this.snapPointToNetwork(sourcePoint, undefined, mode), b = this.snapPointToNetwork(destinationPoint, undefined, mode);
+    if (!a || !b) return null;
+    const nodes = [...this.dataset.nodes];
+    const split = new Map<string, SegmentSnap[]>();
+    for (const snap of [a,b]) if (!this.nodeMap.has(snap.node.id)) {
+      if (!nodes.some(n => n.id === snap.node.id)) nodes.push(snap.node);
+      const list = split.get(snap.segment.id) ?? [];
+      if (!list.some(s => s.node.id === snap.node.id)) list.push(snap);
+      split.set(snap.segment.id, list);
+    }
+    const segments: TrailSegment[] = [];
+    for (const segment of this.dataset.segments) {
+      const points = split.get(segment.id);
+      if (!points) { segments.push(segment); continue; }
+      const length = points[0].length;
+      const breaks = [{node: this.nodeMap.get(segment.startNodeId)!, along:0}, ...points.sort((a,b)=>a.along-b.along), {node:this.nodeMap.get(segment.endNodeId)!, along:length}];
+      for (let i=1;i<breaks.length;i++) {
+        const prev=breaks[i-1], next=breaks[i];
+        if (next.along-prev.along <= 0) continue;
+        segments.push({...segment, id: `${segment.id}__part_${i}`, startNodeId:prev.node.id, endNodeId:next.node.id,
+          startElevationMeters:prev.node.elevationMeters, endElevationMeters:next.node.elevationMeters,
+          distanceMeters:segment.distanceMeters*(next.along-prev.along)/length,
+          coordinates:slicePolylineBetween(segment.coordinates, prev.along,next.along)});
       }
     }
-
-    if (closestNode && minDistance <= threshold) {
-      return { node: closestNode, distanceMeters: Math.round(minDistance) };
-    }
-    return null;
+    const engine = new TerrainRoutingEngine({...this.dataset,nodes,segments}, this.dem);
+    engine.terrainProfileCache = new Map(this.terrainProfileCache);
+    return {engine, snaps:[a,b] as [SegmentSnap,SegmentSnap]};
   }
 
   /**
@@ -293,7 +328,22 @@ export class TerrainRoutingEngine {
    * - Motorcycle: Track speeds penalized by slope gradient.
    * - Mountain Bike: Singletrack cycling speeds with uphill climbing exertion penalty.
    */
-  public calculateSegmentTraversalSeconds(
+  public calculateSegmentTraversalSeconds(segment: TrailSegment, fromNode: TrailNode, toNode: TrailNode, mode: TerrainTransportationMode): number {
+    const coordinates=segment.startNodeId===fromNode.id?segment.coordinates:[...segment.coordinates].reverse();
+    const profile=this.dem.generateRouteProfile(coordinates,30);
+    if(!profile.hasCoverage||profile.coveragePercent!==100)return Infinity;
+    const samples=profile.profilePoints;
+    const length=samples.at(-1)?.distanceMeters ?? 0;if(length<=0)return Infinity;
+    let seconds=0;
+    for(let i=1;i<samples.length;i++){
+      const distance=segment.distanceMeters*(samples[i].distanceMeters-samples[i-1].distanceMeters)/length;
+      if(distance<=0)continue;
+      seconds+=this.calculateTraversalPiece({...segment,distanceMeters:distance},{...fromNode,elevationMeters:samples[i-1].elevationMeters},{...toNode,elevationMeters:samples[i].elevationMeters},mode);
+    }
+    return seconds;
+  }
+
+  private calculateTraversalPiece(
     segment: TrailSegment,
     fromNode: TrailNode,
     toNode: TrailNode,
@@ -476,7 +526,7 @@ export class TerrainRoutingEngine {
       d * surfacePenaltyFactor * weights.surfaceRoughnessWeight +
       trackPenalty
     );
-    return Number.isFinite(cost) && cost > 0 ? cost : Infinity;
+    return Number.isFinite(cost) && cost >= 0 ? cost : Infinity;
   }
 
   /**
@@ -649,7 +699,6 @@ export class TerrainRoutingEngine {
     totalDist: number;
     totalCost: number;
   } | null {
-    const weights = DEFAULT_WEIGHT_PROFILES[profileType];
     const gScore = new Map<string, number>();
     const cameFrom = new Map<string, { prevId: string; segment: TrailSegment }>();
     const openSet = new PriorityQueue<{ nodeId: string; gScore: number }>();
@@ -660,15 +709,15 @@ export class TerrainRoutingEngine {
     const destNode = this.nodeMap.get(destId)!;
     const startNode = this.nodeMap.get(startId)!;
     let heuristicScale = 0;
-    if (useHeuristic) {
+    if (useHeuristic && profileType !== 'minimumSteepness') {
       let minimumRatio = Infinity;
       for (const [fromId, edges] of this.adjacencyList) {
         const from = this.nodeMap.get(fromId)!;
         for (const edge of edges) {
           const to = this.nodeMap.get(edge.targetId)!;
           const direct = haversineDistanceMeters(from.lat, from.lng, to.lat, to.lng);
-          const cost = this.calculateEdgeCost(edge.segment, from, to, mode, weights);
-          if (direct > 0 && Number.isFinite(cost) && cost > 0) minimumRatio = Math.min(minimumRatio, cost / direct);
+          const cost = this.objectiveCost(edge.segment, from, to, mode, profileType);
+          if (direct > 0 && Number.isFinite(cost) && cost >= 0) minimumRatio = Math.min(minimumRatio, cost / direct);
         }
       }
       heuristicScale = Number.isFinite(minimumRatio) ? Math.max(0, minimumRatio) : 0;
@@ -691,10 +740,10 @@ export class TerrainRoutingEngine {
         if (closedSet.has(neighborId)) continue;
 
         const neighborNode = this.nodeMap.get(neighborId)!;
-        const edgeCost = this.calculateEdgeCost(edge.segment, currNode, neighborNode, mode, weights);
+        const edgeCost = this.objectiveCost(edge.segment, currNode, neighborNode, mode, profileType);
         if (edgeCost === Infinity) continue;
 
-        const tentativeG = currCost + edgeCost;
+        const tentativeG = profileType === 'minimumSteepness' ? Math.max(currCost, edgeCost) : currCost + edgeCost;
         if (tentativeG < (gScore.get(neighborId) ?? Infinity)) {
           gScore.set(neighborId, tentativeG);
           cameFrom.set(neighborId, { prevId: currId, segment: edge.segment });
@@ -728,6 +777,16 @@ export class TerrainRoutingEngine {
     return { pathSegments, pathSteps, totalDist, totalCost: gScore.get(destId)! };
   }
 
+  private objectiveCost(segment: TrailSegment, from: TrailNode, to: TrailNode, mode: TerrainTransportationMode, profile: RouteProfileType): number {
+    if (!this.isEdgeAccessibleForMode(segment, from, to, mode)) return Infinity;
+    if (profile === 'fastest') return this.calculateSegmentTraversalSeconds(segment, from, to, mode);
+    const terrain = this.getDirectionalTerrain(segment, from, to);
+    if (!terrain) return Infinity;
+    if (profile === 'minimumAscent') return terrain.gain;
+    if (profile === 'minimumSteepness') return terrain.maxSlopePercent;
+    return this.calculateEdgeCost(segment, from, to, mode, profile === 'custom' ? this.customWeights : DEFAULT_WEIGHT_PROFILES[profile]);
+  }
+
   /** Test/diagnostic reference: A* and zero-heuristic Dijkstra must agree. */
   public compareProfileAlgorithms(options: {
     sourcePoint: LatLngPoint;
@@ -735,11 +794,11 @@ export class TerrainRoutingEngine {
     mode: TerrainTransportationMode;
     profileType: RouteProfileType;
   }) {
-    const source = this.snapPointToNetwork(options.sourcePoint, undefined, options.mode);
-    const destination = this.snapPointToNetwork(options.destinationPoint, undefined, options.mode);
-    if (!source || !destination) return null;
-    const astar = this.findPathForProfile(source.node.id, destination.node.id, options.mode, options.profileType, true);
-    const dijkstra = this.findPathForProfile(source.node.id, destination.node.id, options.mode, options.profileType, false);
+    const prepared = this.prepare(options.sourcePoint, options.destinationPoint, options.mode);
+    if (!prepared) return null;
+    const [source,destination] = prepared.snaps;
+    const astar = prepared.engine.findPathForProfile(source.node.id, destination.node.id, options.mode, options.profileType, true);
+    const dijkstra = prepared.engine.findPathForProfile(source.node.id, destination.node.id, options.mode, options.profileType, false);
     return {
       astarCost: astar?.totalCost ?? Infinity,
       dijkstraCost: dijkstra?.totalCost ?? Infinity,
@@ -757,6 +816,9 @@ export class TerrainRoutingEngine {
     sourceName?: string;
     destinationName?: string;
     mode?: TerrainTransportationMode;
+    profile?: RouteProfileType;
+    customWeights?: TerrainRoutingWeights;
+    preparedSnaps?: [SegmentSnap, SegmentSnap];
   }): MultiRoutePlanningResult {
     const {
       sourcePoint,
@@ -766,6 +828,15 @@ export class TerrainRoutingEngine {
       mode = 'trekking',
     } = options;
 
+    if (options.customWeights) {
+      const values = Object.values(options.customWeights);
+      if (values.length !== 5 || values.some(v => !Number.isFinite(v) || v < 0 || v > 10) || values.every(v => v === 0)) throw new Error('Terrain weights must be 0–10, with at least one positive value.');
+      this.customWeights = options.customWeights;
+    }
+    if (!options.preparedSnaps) {
+      const prepared = this.prepare(sourcePoint,destinationPoint,mode);
+      if (prepared) return prepared.engine.calculateMultiChoiceRoutes({...options, preparedSnaps:prepared.snaps});
+    }
     const coverage = this.getCoverageInfo();
 
     // 1. Boundary Verification
@@ -790,8 +861,8 @@ export class TerrainRoutingEngine {
     }
 
     // 2. Proximity Snapping to Trailhead/Junction Vertices (Mode-aware with realistic radius)
-    const snapA = this.snapPointToNetwork(sourcePoint, undefined, mode);
-    const snapB = this.snapPointToNetwork(destinationPoint, undefined, mode);
+    const snapA = options.preparedSnaps?.[0] ?? this.snapPointToNetwork(sourcePoint, undefined, mode);
+    const snapB = options.preparedSnaps?.[1] ?? this.snapPointToNetwork(destinationPoint, undefined, mode);
 
     if (!snapA || !snapB) {
       if (mode === 'jeep' || mode === 'motorcycle') {
@@ -848,7 +919,7 @@ export class TerrainRoutingEngine {
     }
 
     // 3. Profiles to calculate based on transportation mode
-    const profilesToRun: RouteProfileType[] =
+    const profilesToRun: RouteProfileType[] = options.profile ? [options.profile] :
       mode === 'jeep' || mode === 'motorcycle'
         ? ['vehicle', 'shortest', 'easiest']
         : ['balanced', 'easiest', 'shortest'];
@@ -876,7 +947,7 @@ export class TerrainRoutingEngine {
           routeCoords.push(pt);
         });
       });
-      const terrainSummary = demService.generateRouteProfile(routeCoords, 30);
+      const terrainSummary = this.dem.generateRouteProfile(routeCoords, 30);
       if (!terrainSummary.hasCoverage || terrainSummary.coveragePercent !== 100) continue;
       const totalGain = terrainSummary.elevationGainMeters;
       const totalLoss = terrainSummary.elevationLossMeters;
@@ -941,6 +1012,11 @@ export class TerrainRoutingEngine {
         profileDesc = 'Prioritizes verified solid 4x4 tracks';
       }
 
+      const labels: Partial<Record<RouteProfileType, [string,string]>> = {
+        fastest:['Fastest route','Minimizes modeled travel time'], minimumAscent:['Minimum ascent','Minimizes cumulative elevation gain'],
+        minimumSteepness:['Minimum steepness','Minimizes the steepest grade on the route'], custom:['Custom terrain','Uses your saved terrain weights'],
+      };
+      if (labels[profile]) [profileLabel, profileDesc] = labels[profile]!;
       calculatedChoices.push({
         id: `CHOICE-${profile.toUpperCase()}`,
         profileType: profile,
@@ -950,7 +1026,7 @@ export class TerrainRoutingEngine {
         totalDistanceMeters: result.totalDist,
         totalDistanceKm: Number((result.totalDist / 1000).toFixed(2)),
         totalOptimizationCost: result.totalCost,
-        optimizationCostUnit: 'weighted_meters',
+        optimizationCostUnit: profile === 'fastest' ? 'seconds' : profile === 'minimumAscent' ? 'ascent_meters' : profile === 'minimumSteepness' ? 'max_grade_percent' : profile === 'shortest' ? 'meters' : 'weighted_meters',
         estimatedDurationMinutes: durationMins,
         elevationGainMeters: Math.round(totalGain),
         elevationLossMeters: Math.round(totalLoss),

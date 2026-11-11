@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
-import MapView from 'react-native-maps';
+import type MapView from 'react-native-maps';
 import { ThemeColors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { Header } from '../components/common/Header';
@@ -11,6 +11,7 @@ import { SourceDestinationSelector } from '../components/routing/SourceDestinati
 import { InteractiveMap } from '../components/map/InteractiveMap';
 import { MapControls } from '../components/map/MapControls';
 import { RouteDetailsSheet } from '../components/routing/RouteDetailsSheet';
+import { snapPointToTrailGraph } from '../services/gis/trailSnapping';
 import { TrailGraph } from '../services/graph/TrailGraph';
 import { SAMPLE_TRAIL_NETWORK } from '../data/sampleTrailData';
 import {
@@ -83,6 +84,26 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   const [comparisonRoute, setComparisonRoute] = useState<RouteResult | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
 
+  const [routeNotice, setRouteNotice] = useState<string>();
+  const coverageIssue = useMemo(() => {
+    const points = [{ point: sourcePoint, label: 'Start' }, ...waypoints.map((point, i) => ({ point, label: `Stop ${i + 1}` })), { point: destinationPoint, label: 'Destination' }];
+    for (const { point, label } of points) {
+      if (!point) continue;
+      const snap = snapPointToTrailGraph(point, graph, maxSnapDistanceMeters);
+      if (!snap.isWithinThreshold) {
+        const distance = snap.distanceMeters >= 1000 ? `${Math.round(snap.distanceMeters / 1000).toLocaleString()} km` : `${Math.round(snap.distanceMeters)} m`;
+        return `${label} is ${distance} from the demo trails. Choose a point within ${maxSnapDistanceMeters} m of a demo trail.`;
+      }
+    }
+  }, [sourcePoint, destinationPoint, waypoints, graph, maxSnapDistanceMeters]);
+
+  // Invalidate stale routes for every input method, including GPS and search.
+  useEffect(() => {
+    setRouteNotice(undefined);
+    setRouteResult(null);
+    setComparisonRoute(null);
+  }, [sourcePoint, destinationPoint, waypoints, algorithm, maxSnapDistanceMeters]);
+
   // GPS & Permission States
   const [userLocation, setUserLocation] = useState<LatLngPoint | null>(null);
   const [showPermissionBanner, setShowPermissionBanner] = useState(false);
@@ -107,12 +128,15 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     initLocation();
   }, []);
 
+  const pendingSavedRoute = useRef<RouteResult | null>(null);
   // Handle externally loaded saved route
   useEffect(() => {
     if (loadedSavedRoute) {
+      const savedWaypoints = loadedSavedRoute.waypoints ?? [];
+      pendingSavedRoute.current = { ...loadedSavedRoute, waypoints: savedWaypoints };
       setRouteResult(loadedSavedRoute);
       setComparisonRoute(null);
-      setWaypoints(loadedSavedRoute.waypoints ?? []);
+      setWaypoints(savedWaypoints);
       if (loadedSavedRoute.pathNodes.length >= 2) {
         const start = loadedSavedRoute.pathNodes[0];
         const dest = loadedSavedRoute.pathNodes[loadedSavedRoute.pathNodes.length - 1];
@@ -124,7 +148,22 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     }
   }, [loadedSavedRoute]);
 
-  useEffect(() => setWalkingSpeedKmH(defaultWalkingSpeed), [defaultWalkingSpeed]);
+  useEffect(() => {
+    if (pendingSavedRoute.current && waypoints === pendingSavedRoute.current.waypoints) {
+      setRouteResult(pendingSavedRoute.current);
+      pendingSavedRoute.current = null;
+    }
+  }, [sourcePoint, destinationPoint, waypoints]);
+
+  useEffect(() => {
+    setWalkingSpeedKmH(defaultWalkingSpeed);
+    const updatePace = (route: RouteResult | null) => route ? {
+      ...route, walkingSpeedKmH: defaultWalkingSpeed,
+      estimatedDurationMinutes: Math.max(1, Math.round(route.totalDistanceMeters / 1000 / Math.max(0.1, defaultWalkingSpeed) * 60)),
+    } : null;
+    setRouteResult(updatePace);
+    setComparisonRoute(updatePace);
+  }, [defaultWalkingSpeed]);
 
   useEffect(() => {
     if (!requestedNode) return;
@@ -143,6 +182,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
       return;
     }
 
+    setRouteNotice(undefined);
     setIsCalculating(true);
     try {
       const res = planRouteThroughCoordinates({
@@ -170,10 +210,10 @@ export const MapScreen: React.FC<MapScreenProps> = ({
       } else {
         setRouteResult(null);
         setComparisonRoute(null);
-        Alert.alert('Routing Notice', res.message);
+        setRouteNotice(res.message);
       }
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Route calculation failed.');
+      setRouteNotice('We could not calculate this route. Adjust your points and try again.');
     } finally {
       setIsCalculating(false);
     }
@@ -255,11 +295,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     }
     if (selectionMode === 'source') {
       setSourcePoint(userLocation);
-      setSourceLabel('My Current GPS Position');
+      setSourceLabel('My location');
       setSelectionMode('destination');
     } else if (selectionMode === 'destination') {
       setDestinationPoint(userLocation);
-      setDestinationLabel('My Current GPS Position');
+      setDestinationLabel('My location');
     } else {
       setWaypoints((current) => [...current, userLocation]);
     }
@@ -415,6 +455,17 @@ export const MapScreen: React.FC<MapScreenProps> = ({
             />
           ) : (
             <SourceDestinationSelector
+              notice={routeNotice}
+              coverageIssue={coverageIssue}
+              onTryDemo={() => {
+                setSourcePoint({ latitude: 46.5385, longitude: 8.4182 });
+                setDestinationPoint({ latitude: 46.5612, longitude: 8.4215 });
+                setSourceLabel('Pine Valley Trailhead');
+                setDestinationLabel('Eagle Rock Viewpoint');
+                setWaypoints([]);
+                setSelectionMode('source');
+                handleFitReserve();
+              }}
               sourcePoint={sourcePoint}
               destinationPoint={destinationPoint}
               sourceLabel={sourceLabel}
@@ -435,7 +486,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
               onUseCurrentLocation={handleUseCurrentLocation}
               onSwapEndpoints={handleSwapEndpoints}
               onResetEndpoints={handleResetEndpoints}
-              onCalculateRoute={handleCalculateRoute}
+              onCalculateRoute={() => handleCalculateRoute()}
               algorithm={algorithm}
               onToggleAlgorithm={() => setAlgorithm((a) => (a === 'A*' ? 'Dijkstra' : 'A*'))}
               isCalculating={isCalculating}

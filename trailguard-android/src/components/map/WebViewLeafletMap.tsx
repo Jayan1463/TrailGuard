@@ -1,3 +1,4 @@
+import type { TrailNetworkDataset } from '../../types/trail';
 /**
  * TRAILGUARD Android: High-Performance Leaflet OpenStreetMap Engine
  *
@@ -17,16 +18,27 @@ import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } f
 import { StyleSheet, View, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { LatLngPoint, RealRouteResult } from '../../types/trail';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MAP_PROVIDERS } from '../../services/maps/providers';
 import { colors } from '../../theme/colors';
 import { RefreshCw, AlertTriangle } from 'lucide-react-native';
 
+// react-native-webview 14's public class type intersects every platform prop
+// interface, which TypeScript 6 reduces to `never`. The runtime component is
+// valid on iOS/Android; keep the compatibility cast local until upstream fixes
+// the declaration rather than weakening this project's compiler settings.
+const CompatibleWebView = WebView as unknown as React.ComponentType<any>;
+
 export interface WebViewLeafletMapProps {
+  trailNetwork?: TrailNetworkDataset;
   realRoute?: RealRouteResult | null;
   pinA: LatLngPoint | null;
   pinB: LatLngPoint | null;
   pinAName?: string;
   pinBName?: string;
   userLocation: LatLngPoint | null;
+  onPinADragEnd?: (coord: LatLngPoint) => void;
+  onPinBDragEnd?: (coord: LatLngPoint) => void;
   onMapPress?: (coord: LatLngPoint) => void;
   initialCenter?: LatLngPoint;
   initialZoom?: number;
@@ -41,13 +53,14 @@ export interface WebViewLeafletMapRef {
 export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeafletMapProps>(
   (
     {
-      realRoute,
+      trailNetwork,
+  realRoute,
       pinA,
       pinB,
       pinAName = 'Source (A)',
       pinBName = 'Destination (B)',
       userLocation,
-      onMapPress,
+      onMapPress, onPinADragEnd, onPinBDragEnd,
       initialCenter,
       initialZoom = 13,
     },
@@ -57,10 +70,13 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
     const [isMapLoaded, setIsMapLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
 
+    const [tileNotice,setTileNotice]=useState<string | null>(null);
+    const [layerSelection,setLayerSelection]=useState<{base:string;overlays:string[]} | null>(null);
+    useEffect(()=>{AsyncStorage.getItem('@trailguard/map-layers/v1').then(raw=>{if(raw){const value=JSON.parse(raw);if(typeof value.base==='string'&&Array.isArray(value.overlays))setLayerSelection(value);}}).catch(()=>setTileNotice('Saved map layers unavailable; using street map.'));},[]);
+    useEffect(()=>{if(isMapLoaded&&layerSelection)webViewRef.current?.injectJavaScript(`window.applyMapLayers && window.applyMapLayers(${JSON.stringify(layerSelection)});true;`);},[isMapLoaded,layerSelection]);
     // Default center: userLocation -> initialCenter -> neutral regional view
-    const defaultLat = userLocation?.latitude ?? initialCenter?.latitude ?? 20.0;
-    const defaultLng = userLocation?.longitude ?? initialCenter?.longitude ?? 0.0;
-    const defaultZoom = userLocation || initialCenter ? initialZoom : 3;
+    const initialView=useRef({lat:userLocation?.latitude ?? initialCenter?.latitude ?? 20,lng:userLocation?.longitude ?? initialCenter?.longitude ?? 0,zoom:userLocation||initialCenter?initialZoom:3}).current;
+    const defaultLat=initialView.lat, defaultLng=initialView.lng, defaultZoom=initialView.zoom;
 
     useImperativeHandle(ref, () => ({
       centerOnLocation: (loc: LatLngPoint, zoom = 15) => {
@@ -80,6 +96,12 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
         webViewRef.current?.injectJavaScript(script);
       },
     }));
+
+    useEffect(() => {
+      if (!isMapLoaded) return;
+      const lines=trailNetwork?.segments.map(s=>s.coordinates) ?? [];
+      webViewRef.current?.injectJavaScript(`window.updateImportedTrails && window.updateImportedTrails(${JSON.stringify(lines)});true;`);
+    }, [trailNetwork,isMapLoaded]);
 
     // Generate synchronization script for markers & route
     const updateMapState = () => {
@@ -124,6 +146,11 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
           setIsMapLoaded(true);
           setLoadError(null);
           updateMapState();
+        } else if (data.type === 'PIN_A_DRAG' || data.type === 'PIN_B_DRAG') {
+          if(Number.isFinite(data.latitude)&&Number.isFinite(data.longitude)) (data.type==='PIN_A_DRAG'?onPinADragEnd:onPinBDragEnd)?.({latitude:data.latitude,longitude:data.longitude});
+        } else if(data.type==='TILE_ERROR') { setTileNotice('Map layer unavailable here. Switch layers; routing is still available.');
+        } else if(data.type==='LAYERS_CHANGED') {
+          AsyncStorage.setItem('@trailguard/map-layers/v1',JSON.stringify(data.selection)).catch(()=>setTileNotice('Map layer preference could not be saved.'));
         } else if (data.type === 'MAP_CLICK') {
           if (onMapPress) {
             onMapPress({
@@ -243,6 +270,12 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       }).setView([${defaultLat}, ${defaultLng}], ${defaultZoom});
       window.trailguardMap = map;
 
+      var importedTrails=null;
+      window.updateImportedTrails=function(lines){
+        if(importedTrails)map.removeLayer(importedTrails);
+        importedTrails=null;
+        if(lines.length){importedTrails=L.polyline(lines,{color:'#7c3aed',weight:4,opacity:0.7,interactive:false}).addTo(map);map.fitBounds(importedTrails.getBounds(),{padding:[45,45],maxZoom:16});}
+      };
       // OpenStreetMap standard tiles (100% free, no API key required)
       var osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -264,7 +297,27 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
         "Standard OSM": osmLayer,
         "Topographic Terrain": topoLayer
       };
-      L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);
+      var overlayLayers = {}, layerById={osm:osmLayer,topo:topoLayer};
+      var providers=${JSON.stringify(MAP_PROVIDERS).replaceAll('<','\\u003c')};
+      function escapeText(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+      providers.forEach(function(p){
+        var tile=L.tileLayer(p.url,{minZoom:p.minZoom,maxNativeZoom:p.maxNativeZoom,maxZoom:20,bounds:p.bounds,opacity:p.overlay?0.6:1,attribution:escapeText(p.attribution)});
+        layerById[p.id]=tile;(p.overlay?overlayLayers:baseLayers)[p.label]=tile;
+        tile.on('tileerror',function(){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({type:'TILE_ERROR'}));});
+      });
+      L.control.layers(baseLayers, overlayLayers, { position: 'topright' }).addTo(map);
+      var applyingLayers=false;
+      window.applyMapLayers=function(selection){applyingLayers=true;
+        var selected=layerById[selection.base] ? selection.base : 'osm';
+        Object.keys(layerById).forEach(function(id){var overlay=providers.some(function(p){return p.id===id&&p.overlay;});
+          var enabled=overlay?selection.overlays.indexOf(id)>=0:id===selected;
+          if(enabled)layerById[id].addTo(map);else map.removeLayer(layerById[id]);
+        });applyingLayers=false;
+      };
+      map.on('baselayerchange overlayadd overlayremove',function(){if(applyingLayers)return;
+        var selection={base:'osm',overlays:[]};Object.keys(layerById).forEach(function(id){if(map.hasLayer(layerById[id])){if(providers.some(function(p){return p.id===id&&p.overlay;}))selection.overlays.push(id);else selection.base=id;}});
+        if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({type:'LAYERS_CHANGED',selection:selection}));
+      });
 
       // Graceful error recovery: if a tile fails to load, do not show an error banner
       osmLayer.on('tileerror', function(error) {
@@ -326,7 +379,8 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
         if (markerPinA) {
           markerPinA.setLatLng([state.pinA.lat, state.pinA.lng]);
         } else {
-          markerPinA = L.marker([state.pinA.lat, state.pinA.lng], { icon: pinAIcon, zIndexOffset: 500 }).addTo(map);
+          markerPinA = L.marker([state.pinA.lat, state.pinA.lng], { icon: pinAIcon, zIndexOffset: 500, draggable:true }).addTo(map);
+          markerPinA.on('dragend',function(e){var p=e.target.getLatLng();if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({type:'PIN_A_DRAG',latitude:p.lat,longitude:p.lng}));});
         }
       } else if (markerPinA) {
         map.removeLayer(markerPinA);
@@ -344,7 +398,8 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
         if (markerPinB) {
           markerPinB.setLatLng([state.pinB.lat, state.pinB.lng]);
         } else {
-          markerPinB = L.marker([state.pinB.lat, state.pinB.lng], { icon: pinBIcon, zIndexOffset: 500 }).addTo(map);
+          markerPinB = L.marker([state.pinB.lat, state.pinB.lng], { icon: pinBIcon, zIndexOffset: 500, draggable:true }).addTo(map);
+          markerPinB.on('dragend',function(e){var p=e.target.getLatLng();if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({type:'PIN_B_DRAG',latitude:p.lat,longitude:p.lng}));});
         }
       } else if (markerPinB) {
         map.removeLayer(markerPinB);
@@ -426,13 +481,15 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
 
     return (
       <View style={styles.container}>
-        <WebView
+        {tileNotice && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss map layer notice" onPress={()=>setTileNotice(null)} style={{position:'absolute',top:8,left:8,right:8,zIndex:50,padding:12,backgroundColor:'#fff3cd',borderRadius:10}}><Text>{tileNotice}</Text></TouchableOpacity>}
+        <CompatibleWebView
+          testID="terrain-map-webview"
           ref={webViewRef}
           originWhitelist={['*']}
           source={{ html: leafletHtml }}
           style={styles.webView}
           onMessage={handleMessage}
-          onError={(e) => setLoadError(e.nativeEvent.description || 'Map failed to load')}
+          onError={(e: { nativeEvent: { description?: string } }) => setLoadError(e.nativeEvent.description || 'Map failed to load')}
           javaScriptEnabled={true}
           domStorageEnabled={true}
           startInLoadingState={true}
