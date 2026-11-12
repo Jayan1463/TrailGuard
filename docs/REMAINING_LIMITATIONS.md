@@ -1,6 +1,6 @@
 # Remaining Limitations and Next Steps
 
-Last updated: 11 November 2026
+Last updated: 12 November 2026
 
 ## Completed in the advanced terrain package
 
@@ -15,6 +15,7 @@ The previously listed routing and mobile-delivery gaps are now implemented in `t
 - configurable satellite, contour, and hillshade providers, with public NASA/IGN defaults and attribution;
 - Maestro settings-flow coverage and an Appium W3C multi-touch gesture runner.
 - DEM-cell off-trail least-cost routing with hard NoData, blocked-cell, corner-cut, and maximum-grade exclusions plus portable constraint overlays.
+- persistent ETA/stationary safety sessions, five interactive local reminders, timed GPS rest stops, and a native iOS/Android BLE GATT nearby-alert relay.
 
 The native test flows are checked into the repository, but they still need to be executed on a configured simulator or physical device. This workstation has no installed iOS Simulator runtime, Maestro, or Appium server, so this document does not claim a native-device pass.
 
@@ -29,7 +30,7 @@ The native test flows are checked into the repository, but they still need to be
 
 ## Safety limitations
 
-No verified dynamic hazard, closure, weather, rescue, satellite, BLE, or emergency-communications service exists. TrailGuard must not label a route as safe; it can only explain the static terrain, access, and map inputs used. Users remain responsible for official local guidance and emergency planning.
+The new BLE relay is implemented but remains a best-effort peer signal, not a verified rescue or emergency-communications service. It requires another nearby TrailGuard phone with Bluetooth permission and active scanning. iOS/Android may throttle background radio work; range varies substantially; a powered-off, force-quit, damaged, or depleted phone cannot relay. Alerts are intentionally anonymous and are not authenticated against a rescue authority, so a received packet must be assessed rather than treated as verified dispatch information. No dynamic hazard, closure, weather, rescue, satellite, SMS, or emergency-services integration exists. TrailGuard must not label a route as safe, and it does not replace a PLB, satellite messenger, registered trip plan, or official local guidance.
 
 ## Recommended production work
 
@@ -38,3 +39,4 @@ No verified dynamic hazard, closure, weather, rescue, satellite, BLE, or emergen
 3. Benchmark imported graphs on target low-memory devices and add tiled/streamed storage when datasets exceed the measured memory budget.
 4. Obtain production tile-provider agreements where higher-resolution satellite or wider contour/hillshade coverage is required.
 5. Create a formal migration registry for future saved-route, preference, and imported-workspace schema changes.
+6. Run two-phone iOS/Android foreground and background BLE matrices, measure discovery latency/range/battery use, and retain device logs before any field release.

@@ -1,6 +1,6 @@
 # Repair Test Results
 
-Date: 11 November 2026. Environment: current macOS ARM64 checkout.
+Date: 12 November 2026. Environment: current macOS ARM64 checkout.
 
 ## Passing verification
 
@@ -12,7 +12,7 @@ mobile-app: npx tsc --noEmit
 passed
 
 trailguard-android: npm test
-9 files, 104 tests passed
+10 files, 114 tests passed
 
 trailguard-android: npm run typecheck
 passed
@@ -24,10 +24,16 @@ trailguard-android: npx expo install --check
 dependencies are up to date for Expo SDK 58
 
 trailguard-android: npx expo export --platform ios --clear
-passed; 2,745 modules bundled into a 6 MB Hermes bundle
+passed; 2,817 modules bundled into a 6.2 MB Hermes bundle
+
+trailguard-android: npx expo-doctor
+20/20 checks passed
+
+trailguard-android: iOS simulator native build
+passed with Xcode 27; Swift TrailguardBle pod compiled and linked
 
 repository root: npm test
-11 files, 143 tests passed
+11 files, 146 tests passed
 
 repository root: npm run build
 passed; 1,648 modules transformed
@@ -56,6 +62,9 @@ The advanced standalone Rolldown failure was repaired by declaring the architect
 - DEM-only off-trail routing without a trail graph, including barrier detours.
 - Hard NoData, hazard-block, maximum-grade, and diagonal-corner exclusions.
 - Portable arbitrary-region terrain-package validation.
+- Batched automatic WGS84 elevation-grid construction for endpoints outside the active DEM.
+- Terrain-polyline compass/turn instruction generation and destination targeting.
+- Arrival completion, overdue grace period, accuracy-aware stationary detection, rest suppression/reset, and five-reminder BLE escalation timing.
 
 ## Performance observation
 
@@ -68,4 +77,4 @@ No honest pre-repair benchmark was captured, so these are current baselines, not
 
 ## Not yet verified
 
-The advanced package includes Maestro and Appium native flows, but no physical-device/simulator gesture run, physical iPhone run, EAS/store build, real-trail ground truth, accessibility audit, load test, or external-service SLA test was completed. Unit/type/lint/export success must not be read as those forms of certification.
+The advanced package includes Maestro and Appium native flows, but no physical-device BLE exchange, physical iPhone run, Android native compile, EAS/store build, real-trail ground truth, accessibility audit, load test, or external-service SLA test was completed. The iOS simulator build validates compilation but cannot validate BLE radio behavior. Unit/type/lint/export/build success must not be read as field or rescue-system certification.
