@@ -6,24 +6,26 @@
  * remaining distance, live ETA, off-route warnings, and session controls.
  */
 
-import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { Modal, StyleSheet, View, Text, TextInput, TouchableOpacity } from 'react-native';
 import {
   CornerUpLeft,
   CornerUpRight,
   ArrowUp,
   RotateCcw,
   Flag,
-  Navigation,
-  Compass,
   XCircle,
   Locate,
   AlertTriangle,
   RefreshCw,
+  Coffee,
+  Play,
+  Radio,
 } from 'lucide-react-native';
 import { RealRouteResult, NavigationSessionState, RealRouteStep } from '../../types/trail';
 import { colors } from '../../theme/colors';
 import { formatDistance } from '../../services/routing/realRoutingService';
+import { TripSafetySession } from '../../services/safety/safetyTypes';
 
 interface NavigationHUDProps {
   route: RealRouteResult;
@@ -31,6 +33,9 @@ interface NavigationHUDProps {
   onEndNavigation: () => void;
   onRecenter: () => void;
   onRecalculateRoute?: () => void;
+  safetySession?: TripSafetySession | null;
+  onAddRest?: (durationMinutes: number, label?: string) => Promise<void> | void;
+  onEndRest?: () => Promise<void> | void;
 }
 
 export const NavigationHUD: React.FC<NavigationHUDProps> = ({
@@ -39,11 +44,26 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
   onEndNavigation,
   onRecenter,
   onRecalculateRoute,
+  safetySession,
+  onAddRest,
+  onEndRest,
 }) => {
+  const [restModalVisible, setRestModalVisible] = useState(false);
+  const [restDuration, setRestDuration] = useState(15);
+  const [restLabel, setRestLabel] = useState('');
+  const clockNow = safetySession?.lastLocation.timestamp ?? 0;
   const currentStep: RealRouteStep | undefined =
     route.steps[sessionState.currentStepIndex];
   const nextStep: RealRouteStep | undefined =
     route.steps[sessionState.currentStepIndex + 1];
+  const maneuverDistanceLabel=currentStep?.maneuverType==='arrive'
+    ? (sessionState.hasArrived?'Arrived':'Destination ahead')
+    : sessionState.distanceToNextStepMeters<=3?'Start now':`In ${formatDistance(sessionState.distanceToNextStepMeters)}`;
+  const activeRest = safetySession?.rests.find(rest => !rest.endedAt && rest.plannedEndAt > clockNow);
+  const restMinutesRemaining = activeRest ? Math.max(1, Math.ceil((activeRest.plannedEndAt - clockNow) / 60_000)) : 0;
+  const displayedEta = safetySession?.active
+    ? new Date(safetySession.plannedArrivalAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : sessionState.estimatedArrivalTime;
 
   // Helper to render high-contrast maneuver arrow icons
   const renderManeuverIcon = (step?: RealRouteStep, size = 32, color = '#ffffff') => {
@@ -76,7 +96,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
         {sessionState.isOffRoute && (
           <View style={styles.offRouteBanner}>
             <AlertTriangle size={18} color="#ffffff" />
-            <Text style={styles.offRouteText}>Off Route • Deviated from planned path</Text>
+            <Text style={styles.offRouteText} numberOfLines={2}>GPS is {formatDistance(sessionState.distanceFromRouteMeters??0)} from the route. Return to the highlighted line or reroute.</Text>
             {onRecalculateRoute && (
               <TouchableOpacity
                 onPress={onRecalculateRoute}
@@ -98,7 +118,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
 
           <View style={styles.maneuverDetails}>
             <Text style={styles.distanceToTurn}>
-              In {formatDistance(sessionState.distanceToNextStepMeters)}
+              {maneuverDistanceLabel}
             </Text>
             <Text style={styles.instructionText} numberOfLines={2}>
               {currentStep ? currentStep.instruction : 'Follow the route'}
@@ -114,7 +134,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
               {renderManeuverIcon(nextStep, 16, '#94a3b8')}
             </View>
             <Text style={styles.nextPreviewText} numberOfLines={1}>
-              {nextStep.name ? nextStep.name : nextStep.instruction}
+              {nextStep.instruction}
             </Text>
           </View>
         )}
@@ -159,13 +179,24 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
 
             {/* ETA */}
             <View style={styles.statColumn}>
-              <Text style={styles.statLargeNavy}>{sessionState.estimatedArrivalTime}</Text>
+              <Text style={styles.statLargeNavy}>{displayedEta}</Text>
               <Text style={styles.statSub}>ETA</Text>
             </View>
           </View>
 
           {/* End Navigation Action Bar */}
           <View style={styles.dockActionsRow}>
+            {activeRest ? (
+              <TouchableOpacity style={styles.restActiveBtn} onPress={() => void onEndRest?.()} activeOpacity={0.8} accessibilityLabel="Resume trek and end current rest">
+                <Play size={19} color="#14532d" />
+                <Text style={styles.restActiveText}>Resume · {restMinutesRemaining} min left</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity style={styles.restBtn} onPress={() => setRestModalVisible(true)} activeOpacity={0.8} accessibilityLabel="Add a resting place and duration">
+                <Coffee size={19} color="#14532d" />
+                <Text style={styles.restBtnText}>Add Rest</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={styles.endNavBtn}
               onPress={onEndNavigation}
@@ -175,8 +206,41 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
               <Text style={styles.endNavBtnText}>End Navigation</Text>
             </TouchableOpacity>
           </View>
+          <View style={styles.safetyStatusRow}>
+            <Radio size={13} color={safetySession?.active ? '#15803d' : '#64748b'} />
+            <Text style={styles.safetyStatusText}>{safetySession?.active ? 'Arrival, stationary and nearby BLE safety monitoring active' : 'Safety monitoring is starting…'}</Text>
+          </View>
         </View>
       </View>
+
+      <Modal visible={restModalVisible} transparent animationType="fade" onRequestClose={() => setRestModalVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.restModalCard}>
+            <Text style={styles.restModalTitle}>Add resting place</Text>
+            <Text style={styles.restModalCopy}>Your current GPS position will be saved. Stationary warnings pause and the ETA extends by the selected time.</Text>
+            <TextInput
+              value={restLabel}
+              onChangeText={setRestLabel}
+              placeholder="Rest name (optional)"
+              placeholderTextColor="#94a3b8"
+              style={styles.restInput}
+              maxLength={40}
+            />
+            <Text style={styles.durationLabel}>REST DURATION</Text>
+            <View style={styles.durationRow}>
+              {[10, 15, 30, 60].map(minutes => (
+                <TouchableOpacity key={minutes} onPress={() => setRestDuration(minutes)} style={[styles.durationChoice, restDuration === minutes && styles.durationChoiceActive]}>
+                  <Text style={[styles.durationChoiceText, restDuration === minutes && styles.durationChoiceTextActive]}>{minutes} min</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.cancelRestBtn} onPress={() => setRestModalVisible(false)}><Text style={styles.cancelRestText}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.confirmRestBtn} onPress={async () => { await onAddRest?.(restDuration, restLabel); setRestModalVisible(false); setRestLabel(''); }}><Coffee size={18} color="#fff" /><Text style={styles.confirmRestText}>Start Rest</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -370,7 +434,52 @@ const styles = StyleSheet.create({
   },
   dockActionsRow: {
     flexDirection: 'row',
+    gap: 8,
   },
+  restBtn: {
+    flex: 0.75,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#86efac',
+    backgroundColor: '#f0fdf4',
+    paddingVertical: 12,
+    borderRadius: 10,
+    gap: 6,
+  },
+  restBtnText: { color: '#14532d', fontSize: 14, fontWeight: '800' },
+  restActiveBtn: {
+    flex: 1.15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#dcfce7',
+    borderWidth: 1,
+    borderColor: '#4ade80',
+    paddingVertical: 12,
+    borderRadius: 10,
+    gap: 6,
+  },
+  restActiveText: { color: '#14532d', fontSize: 13, fontWeight: '800' },
+  safetyStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  safetyStatusText: { flexShrink: 1, color: '#64748b', fontSize: 10, fontWeight: '600', textAlign: 'center' },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,23,42,0.58)', padding: 12 },
+  restModalCard: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 14, marginBottom: 8 },
+  restModalTitle: { fontSize: 21, fontWeight: '900', color: '#0f172a' },
+  restModalCopy: { fontSize: 13, lineHeight: 19, color: '#475569' },
+  restInput: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: '#0f172a', fontSize: 15 },
+  durationLabel: { color: '#64748b', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  durationRow: { flexDirection: 'row', gap: 7 },
+  durationChoice: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 9, paddingVertical: 10, backgroundColor: '#f8fafc' },
+  durationChoiceActive: { borderColor: '#15803d', backgroundColor: '#dcfce7' },
+  durationChoiceText: { color: '#475569', fontSize: 12, fontWeight: '700' },
+  durationChoiceTextActive: { color: '#14532d', fontWeight: '900' },
+  modalActions: { flexDirection: 'row', gap: 10 },
+  cancelRestBtn: { flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 10, backgroundColor: '#f1f5f9' },
+  cancelRestText: { color: '#334155', fontWeight: '800' },
+  confirmRestBtn: { flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 13, borderRadius: 10, backgroundColor: '#166534' },
+  confirmRestText: { color: '#fff', fontWeight: '900' },
   endNavBtn: {
     flex: 1,
     flexDirection: 'row',

@@ -37,7 +37,8 @@ import { realRoutingService } from '../services/routing/realRoutingService';
 import { TerrainRoutingEngine, alpineDataset } from '../services/routing/terrainRoutingEngine';
 import { OffTrailRoutingEngine } from '../services/routing/offTrailRoutingEngine';
 import { navigationEngine } from '../services/navigation/navigationEngine';
-import { demService as bundledDemService, BENCHMARK_LANDMARKS } from '../services/dem/demService';
+import { DemService, demService as bundledDemService, BENCHMARK_LANDMARKS } from '../services/dem/demService';
+import { fetchRemoteDemCorridor } from '../services/dem/remoteDemService';
 import {
   LatLngPoint,
   RealRouteResult,
@@ -50,6 +51,8 @@ import { TerrainSettingsPanel } from '../components/terrain/TerrainSettingsPanel
 import { DEFAULT_TERRAIN_SETTINGS, loadTerrainSettings } from '../services/storage/terrainSettings';
 import { ImportedWorkspace, loadImportedWorkspace } from '../services/import/importStorage';
 import { colors } from '../theme/colors';
+import { tripSafetyMonitor } from '../services/safety/tripSafetyMonitor';
+import { TripSafetySession } from '../services/safety/safetyTypes';
 
 interface MapScreenProps {
   initialRoute?: RealRouteResult | null;
@@ -98,6 +101,9 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
   // Active Google Maps-Style Navigation HUD State
   const [isNavigating, setIsNavigating] = useState(false);
   const [navigationSession, setNavigationSession] = useState<NavigationSessionState | null>(null);
+  const [safetySession, setSafetySession] = useState<TripSafetySession | null>(null);
+
+  useEffect(() => tripSafetyMonitor.subscribe(setSafetySession), []);
 
   const navigationRouteRef = useRef(realRoute);
   useEffect(() => { navigationRouteRef.current = realRoute; }, [realRoute]);
@@ -288,14 +294,16 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
     setIsCalculating(true);
 
     if (settings.routingMode === 'offTrail') {
-      showToast('Building a least-cost route across the DEM terrain grid...');
+      showToast('Building a real elevation cost surface for this terrain...');
       try {
-        if (!demService.isPointInCoverage(pinA) || !demService.isPointInCoverage(pinB)) {
-          setRealRoute(null);
-          Alert.alert('Terrain Data Required','Off-trail routing never falls back to roads. Import a WGS84 DEM that covers both endpoints and the complete area between them.');
-          return;
+        let activeDem=demService,activeEngine=offTrailRoutingEngine;
+        if (!activeDem.isPointInCoverage(pinA) || !activeDem.isPointInCoverage(pinB)) {
+          showToast('Downloading a regional 30 m elevation grid…',12_000);
+          const remoteDataset=await fetchRemoteDemCorridor(pinA,pinB);
+          activeDem=new DemService(remoteDataset);activeEngine=new OffTrailRoutingEngine(activeDem);
+          setDemService(activeDem);setWorkspace(current=>({...current,dem:remoteDataset,overlays:[]}));
         }
-        const multiResult = offTrailRoutingEngine.calculateRoute({
+        const multiResult = activeEngine.calculateRoute({
           sourcePoint:pinA,destinationPoint:pinB,sourceName:pinAName,destinationName:pinBName,mode:modeToUse,
           profile:settings.profile==='auto'?'balanced':settings.profile,customWeights:settings.weights,
           maximumSlopePercent:settings.maximumOffTrailSlopePercent,
@@ -517,16 +525,48 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
       return;
     }
 
-    // Initialize navigation session
-    const session = navigationEngine.initializeNavigationSession(realRoute, userLocation);
+    let navigationLocation=userLocation;
+    if(!navigationLocation){
+      try{navigationLocation=await locationService.getCurrentPosition();if(navigationLocation)setUserLocation(navigationLocation);}catch{/* handled below */}
+    }
+    if(!navigationLocation){Alert.alert('GPS Required','Turn on location access and wait for a GPS fix before starting navigation.');return;}
+    const routeStart=realRoute.routeCoordinates[0];
+    const startDistance=navigationEngine.calculateDistanceMeters(navigationLocation.latitude,navigationLocation.longitude,routeStart[0],routeStart[1]);
+    if(startDistance>100){
+      const label=startDistance>=1000?`${(startDistance/1000).toFixed(1)} km`:`${Math.round(startDistance)} m`;
+      Alert.alert('Move to the Route Start',`Your phone is ${label} from Pin A. Starting here would immediately mark you off-route. Go to the selected start, or use your GPS as the new start and calculate the route again.`,[
+        {text:'Cancel',style:'cancel'},
+        {text:'Use GPS as Start',onPress:()=>{void assignPinA(navigationLocation!,'My Location (GPS)');showToast('Start changed to your GPS. Tap Calculate Route to create a route from here.',5000);}},
+      ]);return;
+    }
+
+    // Initialize navigation only after the phone is close to Pin A.
+    const session = navigationEngine.initializeNavigationSession(realRoute, navigationLocation);
     setNavigationSession(session);
     setIsNavigating(true);
+
+    void tripSafetyMonitor.start({
+      destination: realRoute.destinationPoint,
+      destinationName: realRoute.destinationName,
+      estimatedDurationMinutes: session.remainingDurationMinutes,
+      initialLocation: navigationLocation,
+    }).then(({ warnings }) => {
+      if (warnings.length) Alert.alert('Safety Monitoring Limited', warnings.join('\n\n'));
+      else showToast('Trip safety monitoring and nearby BLE relay are active.', 3500);
+    }).catch(error => {
+      Alert.alert('Safety Monitoring Unavailable', error instanceof Error ? error.message : 'The trip monitor could not start.');
+    });
 
     // Start live physical GPS subscription
     try {
       const unsub = await locationService.watchDeviceLocation(
         (updatedLoc, heading, speed, accuracy) => {
           setUserLocation(updatedLoc);
+          void tripSafetyMonitor.processLocation({
+            ...updatedLoc,
+            timestamp: Date.now(),
+            accuracyMeters: accuracy,
+          });
           setNavigationSession((prev) => {
             if (!prev || !prev.isActive || !navigationRouteRef.current) return prev;
             return navigationEngine.processLocationUpdate(
@@ -557,7 +597,32 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
     }
     setIsNavigating(false);
     setNavigationSession(null);
+    void tripSafetyMonitor.stop('ended');
     showToast('Navigation ended.');
+  };
+
+  useEffect(() => {
+    if (navigationSession?.hasArrived && safetySession?.active) {
+      void tripSafetyMonitor.stop('arrived');
+    }
+  }, [navigationSession?.hasArrived, safetySession?.active]);
+
+  const handleAddRest = async (durationMinutes: number, label?: string) => {
+    if (!userLocation) {
+      Alert.alert('GPS Required', 'Wait for a reliable GPS position before adding a resting place.');
+      return;
+    }
+    try {
+      await tripSafetyMonitor.addRest({ durationMinutes, location: userLocation, label });
+      showToast(`Rest saved for ${durationMinutes} minutes. ETA and safety checks were adjusted.`, 4000);
+    } catch (error) {
+      Alert.alert('Rest Not Added', error instanceof Error ? error.message : 'Unable to add this rest.');
+    }
+  };
+
+  const handleEndRest = async () => {
+    await tripSafetyMonitor.endRest();
+    showToast('Rest ended. Movement monitoring resumed.');
   };
 
   // Recalculate route when off-route during navigation
@@ -724,6 +789,9 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
             onEndNavigation={handleEndNavigation}
             onRecenter={() => fetchPhysicalGPSLocation(true)}
             onRecalculateRoute={handleRecalculateNavRoute}
+            safetySession={safetySession}
+            onAddRest={handleAddRest}
+            onEndRest={handleEndRest}
           />
         )}
       </View>

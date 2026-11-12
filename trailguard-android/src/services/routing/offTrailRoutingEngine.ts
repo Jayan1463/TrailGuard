@@ -6,6 +6,7 @@ import {
   RouteProfileType,
   TerrainRouteChoice,
   TerrainTransportationMode,
+  RealRouteStep,
 } from '../../types/trail';
 import { DEFAULT_WEIGHT_PROFILES, TerrainRoutingWeights } from './terrainRoutingEngine';
 
@@ -68,6 +69,34 @@ const DIRECTIONS = [
   [-1, -1], [-1, 0], [-1, 1], [0, -1],
   [0, 1], [1, -1], [1, 0], [1, 1],
 ] as const;
+
+const bearingDegrees=(a:[number,number],b:[number,number])=>{
+  const lat1=a[0]*Math.PI/180,lat2=b[0]*Math.PI/180,dLon=(b[1]-a[1])*Math.PI/180;
+  const y=Math.sin(dLon)*Math.cos(lat2),x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+};
+const signedTurn=(from:number,to:number)=>((to-from+540)%360)-180;
+const directionName=(bearing:number)=>['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(bearing/45)%8];
+const spokenDistance=(meters:number)=>meters<1000?`${Math.max(1,Math.round(meters))} m`:`${(meters/1000).toFixed(1)} km`;
+
+export function buildOffTrailInstructions(route:[number,number][],totalSeconds:number,destinationName:string):RealRouteStep[]{
+  if(route.length<2)return[];
+  const sections:{start:number;end:number;bearing:number;distance:number}[]=[];
+  let start=0,bearing=bearingDegrees(route[0],route[1]),distance=0;
+  for(let i=1;i<route.length;i++){
+    const segmentBearing=bearingDegrees(route[i-1],route[i]);
+    if(i>1&&Math.abs(signedTurn(bearing,segmentBearing))>=28&&distance>=20){sections.push({start,end:i-1,bearing,distance});start=i-1;bearing=segmentBearing;distance=0;}
+    distance+=polylineDistanceMeters([route[i-1],route[i]]);
+  }
+  sections.push({start,end:route.length-1,bearing,distance});
+  const steps:RealRouteStep[]=sections.map((section,index)=>{
+    const turn=index? signedTurn(sections[index-1].bearing,section.bearing):0;
+    const action=index===0?`Head ${directionName(section.bearing)}`:Math.abs(turn)<15?`Continue ${directionName(section.bearing)}`:Math.abs(turn)<55?`Bear ${turn>0?'right':'left'} toward ${directionName(section.bearing)}`:`Turn ${turn>0?'right':'left'} toward ${directionName(section.bearing)}`;
+    return {index:index+1,instruction:`${action} across the terrain for ${spokenDistance(section.distance)}`,maneuverType:index===0?'depart':'turn',maneuverModifier:index===0?undefined:turn>0?'right':'left',name:`${directionName(section.bearing).toUpperCase()} terrain leg`,distanceMeters:section.distance,durationSeconds:Math.max(1,Math.round(totalSeconds*section.distance/Math.max(1,polylineDistanceMeters(route)))),location:{latitude:route[section.end][0],longitude:route[section.end][1]}};
+  });
+  steps.push({index:steps.length+1,instruction:`Arrive at ${destinationName}`,maneuverType:'arrive',name:destinationName,distanceMeters:0,durationSeconds:0,location:{latitude:route.at(-1)![0],longitude:route.at(-1)![1]}});
+  return steps;
+}
 
 export class OffTrailRoutingEngine {
   private overlay = new Map<number, TerrainCellOverlay>();
@@ -212,6 +241,7 @@ export class OffTrailRoutingEngine {
     const [profileLabel,profileDescription]=labels[profile]??labels.balanced;
     const warnings=[
       'Algorithmically generated off-trail corridor; it is not a verified trail.',
+      `Elevation cost surface: ${this.dem.getMetadata().dataset}.`,
       'The current cost surface contains elevation and configured exclusions. Import land-cover, closure and hazard overlays before field use.',
       `Cells steeper than ${request.maximumSlopePercent}% or without elevation were excluded.`,
     ];
@@ -219,7 +249,7 @@ export class OffTrailRoutingEngine {
     const choice:TerrainRouteChoice={id:`OFFTRAIL-${profile.toUpperCase()}`,profileType:profile,profileLabel,profileDescription,mode:request.mode,
       totalDistanceMeters:distance,totalDistanceKm:Number((distance/1000).toFixed(2)),totalOptimizationCost:profile==='minimumAscent'?gain:profile==='minimumSteepness'?maxGrade:g[goalIndex],optimizationCostUnit:profile==='fastest'?'seconds':profile==='minimumAscent'?'ascent_meters':profile==='minimumSteepness'?'max_grade_percent':profile==='shortest'?'meters':'weighted_meters',estimatedDurationMinutes:Math.max(1,Math.round(totalSeconds/60)),
       elevationGainMeters:Math.round(gain),elevationLossMeters:Math.round(loss),minElevationMeters:Math.round(minElevation),maxElevationMeters:Math.round(maxElevation),averageSlopePercent:Number(((gain+loss)/Math.max(1,distance)*100).toFixed(1)),maxSlopePercent:Number(maxGrade.toFixed(1)),difficultyClassification:maxGrade>=40?'Alpine Technical':maxGrade>=25?'Strenuous':maxGrade>=12?'Moderate':'Easy',difficultyExplanation:`Unverified terrain corridor with a maximum sampled grade of ${maxGrade.toFixed(1)}%.`,surfaceBreakdown:{trailPercent:0,trackPercent:0,pavedPercent:0,roughPercent:100},warnings,routeCoordinates,
-      steps:[{index:1,instruction:'Proceed only after independently verifying this off-trail terrain corridor',maneuverType:'depart',name:'Unverified off-trail terrain',distanceMeters:distance,durationSeconds:Math.round(totalSeconds),location:request.sourcePoint},{index:2,instruction:'Arrive at destination',maneuverType:'arrive',name:request.destinationName,distanceMeters:0,durationSeconds:0,location:request.destinationPoint}],segmentIds:indexes.map(i=>`terrain-cell-${i}`),isVehicleAccessible:false,snappedSourcePoint:this.dem.gridCellToCoordinate(start.row,start.col),snappedDestinationPoint:this.dem.gridCellToCoordinate(goal.row,goal.col),sourceSnapDistanceMeters:start.distance,destinationSnapDistanceMeters:goal.distance};
+      steps:buildOffTrailInstructions(routeCoordinates,totalSeconds,request.destinationName),segmentIds:indexes.map(i=>`terrain-cell-${i}`),isVehicleAccessible:false,snappedSourcePoint:this.dem.gridCellToCoordinate(start.row,start.col),snappedDestinationPoint:this.dem.gridCellToCoordinate(goal.row,goal.col),sourceSnapDistanceMeters:start.distance,destinationSnapDistanceMeters:goal.distance};
     const metadata=this.dem.getMetadata();
     return {success:true,status:'success',message:`Calculated an off-trail least-cost corridor across ${evaluated} terrain cells.`,selectedMode:request.mode,availableRoutes:[choice],activeRouteIndex:0,sourcePoint:request.sourcePoint,destinationPoint:request.destinationPoint,sourceName:request.sourceName,destinationName:request.destinationName,snappedSourcePoint:choice.snappedSourcePoint,snappedDestinationPoint:choice.snappedDestinationPoint,sourceSnapDistanceMeters:start.distance,destinationSnapDistanceMeters:goal.distance,coverageInfo:{areaName:metadata.studyAreaName,region:'DEM cost surface',bounds:metadata.bounds},datasetInfo:{dem:metadata.dataset,trailNetwork:'None — off-trail raster'},searchStatistics:{executionTimeMs:performance.now()-started,nodesEvaluated:evaluated,queueOperations}} as MultiRoutePlanningResult & {searchStatistics:unknown};
   }

@@ -12,7 +12,7 @@
 
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, ScrollView } from 'react-native';
-import { TrendingUp, Clock, MapPin, CheckCircle, Award } from 'lucide-react-native';
+import { TrendingUp, Clock, MapPin, CheckCircle } from 'lucide-react-native';
 import { TerrainRouteChoice } from '../../types/trail';
 import { colors } from '../../theme/colors';
 import { formatDuration } from '../../services/routing/realRoutingService';
@@ -63,14 +63,14 @@ export const RouteChoicesPanel: React.FC<RouteChoicesPanelProps> = ({
           {choices.length > 1 ? `Alternative Routes (${choices.length})` : 'Calculated Route'}
         </Text>
         {choices.length === 1 && (
-          <Text style={styles.singleRouteNotice}>Single accessible trail corridor</Text>
+          <Text style={styles.singleRouteNotice} numberOfLines={1}>One calculated terrain corridor</Text>
         )}
       </View>
 
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.cardsRow}
+        contentContainerStyle={[styles.cardsRow,choices.length===1&&styles.singleCardsRow]}
       >
         {choices.map((choice, index) => {
           const isActive = activeChoiceIndex === index;
@@ -78,7 +78,7 @@ export const RouteChoicesPanel: React.FC<RouteChoicesPanelProps> = ({
           return (
             <TouchableOpacity
               key={choice.id + index}
-              style={[styles.routeCard, isActive && styles.routeCardActive]}
+              style={[styles.routeCard,choices.length===1&&styles.singleRouteCard,isActive&&styles.routeCardActive]}
               onPress={() => onSelectChoice(index)}
               activeOpacity={0.8}
             >
@@ -88,7 +88,7 @@ export const RouteChoicesPanel: React.FC<RouteChoicesPanelProps> = ({
                   <Text style={[styles.profileLabel, isActive && styles.profileLabelActive]}>
                     {choice.profileLabel}
                   </Text>
-                  <Text style={styles.profileDesc} numberOfLines={1}>
+                  <Text style={styles.profileDesc} numberOfLines={2}>
                     {choice.profileDescription}
                   </Text>
                 </View>
@@ -103,19 +103,19 @@ export const RouteChoicesPanel: React.FC<RouteChoicesPanelProps> = ({
               <View style={styles.metricsRow}>
                 <View style={styles.metricItem}>
                   <MapPin size={11} color={colors.text.secondary} />
-                  <Text style={styles.metricValue}>{choice.totalDistanceKm} km</Text>
+                  <Text style={styles.metricValue} numberOfLines={1}>{choice.totalDistanceKm} km</Text>
                 </View>
 
                 <View style={styles.metricItem}>
                   <Clock size={11} color={colors.text.secondary} />
-                  <Text style={styles.metricValue}>
+                  <Text style={styles.metricValue} numberOfLines={1}>
                     {formatDuration(choice.estimatedDurationMinutes * 60)}
                   </Text>
                 </View>
 
                 <View style={styles.metricItem}>
                   <TrendingUp size={11} color="#15803d" />
-                  <Text style={styles.metricValue}>+{choice.elevationGainMeters}m</Text>
+                  <Text style={styles.metricValue} numberOfLines={1}>+{choice.elevationGainMeters}m</Text>
                 </View>
               </View>
 
@@ -150,14 +150,20 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   singleRouteNotice: {
-    fontSize: 10,
+    flexShrink: 1,
+    marginLeft: 12,
+    fontSize: 9,
     color: '#64748b',
     fontStyle: 'italic',
+    textAlign: 'right',
   },
   cardsRow: {
     flexDirection: 'row',
     gap: 6,
     paddingVertical: 1,
+  },
+  singleCardsRow: {
+    flexGrow: 1,
   },
   routeCard: {
     width: 175,
@@ -171,6 +177,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 2,
     elevation: 2,
+  },
+  singleRouteCard: {
+    width: '100%',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   routeCardActive: {
     borderColor: '#15803d',
@@ -195,7 +206,8 @@ const styles = StyleSheet.create({
     color: '#15803d',
   },
   profileDesc: {
-    fontSize: 9,
+    fontSize: 10,
+    lineHeight: 14,
     color: '#64748b',
     marginTop: 0,
   },
@@ -212,12 +224,15 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   metricItem: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
   },
   metricValue: {
-    fontSize: 10,
+    flexShrink: 1,
+    fontSize: 11,
     fontWeight: '700',
     color: '#0f172a',
   },
@@ -225,7 +240,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: 7,
   },
   diffBadge: {
     paddingHorizontal: 5,

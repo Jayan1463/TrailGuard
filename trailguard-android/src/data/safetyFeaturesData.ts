@@ -1,7 +1,7 @@
 /**
  * TRAILGUARD Android: More Safety Features Roadmap Data
  *
- * All features are informational placeholders explicitly marked "Will be implemented later".
+ * Safety capability catalogue. Implemented items are explicitly marked Active.
  */
 
 import { FutureFeatureItem } from '../types/trail';
@@ -55,9 +55,9 @@ export const SAFETY_FEATURES: FutureFeatureItem[] = [
   {
     id: 'ble_nearby_alerts',
     title: 'BLE Nearby Safety Alerts',
-    statusLabel: 'Will be implemented later',
+    statusLabel: 'Active',
     description:
-      'Peer-to-peer Bluetooth Low Energy mesh beacons to discover and communicate with other verified TRAILGUARD trekkers within a 100-meter radius.',
+      'Scans for nearby TRAILGUARD distress services and broadcasts a privacy-limited GATT alert after five safety checks go unanswered.',
     iconName: 'Radio',
     category: 'Mesh Proximity',
   },
@@ -82,9 +82,9 @@ export const SAFETY_FEATURES: FutureFeatureItem[] = [
   {
     id: 'safety_checkins',
     title: 'Safety Check-ins',
-    statusLabel: 'Will be implemented later',
+    statusLabel: 'Active',
     description:
-      'Automated scheduled countdown timers that alert trusted contacts with last known coordinates if you fail to check in by your expected finish time.',
+      'Monitors expected arrival and prolonged stops, repeats interactive notifications five times, pauses for saved rests, then starts BLE escalation.',
     iconName: 'Clock',
     category: 'Automated Monitoring',
   },

@@ -1,7 +1,8 @@
 import { describe,it,expect,vi } from 'vitest';
 import { DemService } from '../services/dem/demService';
 import { TerrainRoutingEngine,DEFAULT_WEIGHT_PROFILES } from '../services/routing/terrainRoutingEngine';
-import { OffTrailRoutingEngine } from '../services/routing/offTrailRoutingEngine';
+import { OffTrailRoutingEngine,buildOffTrailInstructions } from '../services/routing/offTrailRoutingEngine';
+import { fetchRemoteDemCorridor } from '../services/dem/remoteDemService';
 import { SpatialIndex } from '../services/gis/SpatialIndex';
 import { importTrailText,validateDem,validateCRS,importGeoTiff,validateTerrainCostSurfacePackage } from '../services/import/dataImport';
 import { TrailNetworkDataset,TrailSegment,RouteProfileType,RealRouteResult } from '../types/trail';
@@ -42,7 +43,7 @@ describe('Segment snapping and objective correctness',()=>{
   expect(()=>validateTerrainSettings({...DEFAULT_TERRAIN_SETTINGS,weights:{...DEFAULT_WEIGHT_PROFILES.custom,distanceWeight:-1}})).toThrow();
   expect(()=>validateTerrainSettings({...DEFAULT_TERRAIN_SETTINGS,weights:Object.fromEntries(Object.keys(DEFAULT_WEIGHT_PROFILES.custom).map(k=>[k,0]))})).toThrow();
   await expect(saveTerrainSettings({...DEFAULT_TERRAIN_SETTINGS,profile:'fastest'})).resolves.toBeUndefined();
-  expect(validateTerrainSettings({version:1,profile:'auto',weights:DEFAULT_WEIGHT_PROFILES.custom})).toMatchObject({version:2,routingMode:'trail',maximumOffTrailSlopePercent:35});
+  expect(validateTerrainSettings({version:1,profile:'auto',weights:DEFAULT_WEIGHT_PROFILES.custom})).toMatchObject({version:3,routingMode:'offTrail',maximumOffTrailSlopePercent:35});
  });
 });
 describe('Routeless terrain cost surface',()=>{
@@ -68,6 +69,21 @@ describe('Routeless terrain cost surface',()=>{
   expect(()=>validateTerrainCostSurfacePackage({version:1,dem:dataset,overlays:[{row:99,col:0}]})).toThrow();
   expect(()=>validateTerrainCostSurfacePackage({version:1,dem:dataset,overlays:[{row:1,col:1,confidence:2}]})).toThrow();
  });
+ it('generates actionable compass and turn instructions from the computed terrain polyline',()=>{
+  const steps=buildOffTrailInstructions([[0,0],[0,0.001],[0.001,0.001]],120,'Camp');
+  expect(steps[0].instruction).toMatch(/^Head east .* for \d+ m$/);expect(steps[0].location).toEqual({latitude:0,longitude:0.001});
+  expect(steps[1].instruction).toMatch(/left.*north/i);expect(steps.at(-1)?.instruction).toBe('Arrive at Camp');
+ });
+});
+describe('Automatic regional elevation surface',()=>{
+ it('downloads batched elevations and builds a WGS84 grid for arbitrary nearby points',async()=>{
+  vi.useFakeTimers();
+  const request=vi.fn(async (_url:string,options:{body:string})=>{const body=JSON.parse(options.body);const count=String(body.locations).split('|').length;return{ok:true,status:200,json:async()=>({status:'OK',results:Array.from({length:count},(_,i)=>({elevation:100+i%5}))})};});
+  vi.stubGlobal('fetch',request);const pending=fetchRemoteDemCorridor({latitude:11.0173,longitude:77.0198},{latitude:11.018,longitude:77.0205});
+  await vi.runAllTimersAsync();const dem=await pending;vi.useRealTimers();vi.unstubAllGlobals();
+  expect(dem.crs).toBe('EPSG:4326');expect(dem.dimensions.rows*dem.dimensions.cols).toBeGreaterThan(100);expect(request).toHaveBeenCalledTimes(Math.ceil(dem.dimensions.rows*dem.dimensions.cols/100));
+ });
+ it('requires an imported regional DEM for expeditions over 50 km',async()=>{await expect(fetchRemoteDemCorridor({latitude:0,longitude:0},{latitude:1,longitude:1})).rejects.toThrow('50 km');});
 });
 it('queries a regional spatial index without scanning 40,000 entries',()=>{
  const index=new SpatialIndex(Array.from({length:40000},(_,value)=>{const lat=Math.floor(value/200)*0.01,lon=value%200*0.01;return{value,minLat:lat,maxLat:lat+0.001,minLon:lon,maxLon:lon+0.001};}));

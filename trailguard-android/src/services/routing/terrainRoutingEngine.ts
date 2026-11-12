@@ -1133,6 +1133,7 @@ export class TerrainRoutingEngine {
       destinationPoint,
       sourceName,
       destinationName,
+      routeSource: choice.id.startsWith('OFFTRAIL-') ? 'offTrail' : 'trail',
       snappedSourcePoint: choice.snappedSourcePoint,
       snappedDestinationPoint: choice.snappedDestinationPoint,
       sourceSnapDistanceMeters: choice.sourceSnapDistanceMeters,

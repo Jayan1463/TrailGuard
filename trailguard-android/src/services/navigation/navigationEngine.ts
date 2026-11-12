@@ -152,6 +152,7 @@ export function initializeNavigationSession(
     isOffRoute: false,
     isRerouting: false,
     consecutiveOffRouteSamples: 0,
+    distanceFromRouteMeters:userLocation?getMinimumDistanceToRoute(userLocation,route.routeCoordinates):undefined,
   };
 }
 
@@ -193,7 +194,8 @@ export function processLocationUpdate(
     const score = projected.distanceMeters + continuityPenalty + headingDifference/180*30;
     if (!best || score < best.score) best={distance:projected.distanceMeters,progress,index:i,point:projected.point,score};
   }
-  const outside = !best || best.distance > threshold;
+  const distanceFromRouteMeters=best?.distance??getMinimumDistanceToRoute(userLocation,route.routeCoordinates);
+  const outside = !best || distanceFromRouteMeters > threshold;
   const consecutiveOffRouteSamples = outside ? (currentState.consecutiveOffRouteSamples ?? 0)+1 : 0;
   // Poor fixes can detect uncertainty but never advance the user to another branch.
   const accepted = !outside && accuracy <= 100;
@@ -230,7 +232,7 @@ export function processLocationUpdate(
     distanceToNextStepMeters:Math.max(0,Math.round(nextProjection.distanceAlongMeters-progress)),
     isOffRoute:consecutiveOffRouteSamples>=policy.requiredConsecutiveOffRouteSamples, consecutiveOffRouteSamples,
     lastKnownHeading:heading, lastKnownSpeedMs:speedMs, lastFixTimeMs:nowMs, lastFixLocation:userLocation,
-    hasArrived, isActive:!hasArrived,
+    hasArrived, isActive:!hasArrived, distanceFromRouteMeters,
   };
 }
 

@@ -247,6 +247,7 @@ export interface RealRouteResult {
   destinationPoint: LatLngPoint;
   sourceName: string;
   destinationName: string;
+  routeSource?: 'road' | 'trail' | 'offTrail';
   snappedSourcePoint?: LatLngPoint;
   snappedDestinationPoint?: LatLngPoint;
   sourceSnapDistanceMeters?: number;
@@ -285,12 +286,13 @@ export interface NavigationSessionState {
   lastFixTimeMs?: number;
   lastFixLocation?: LatLngPoint;
   hasArrived?: boolean;
+  distanceFromRouteMeters?: number;
 }
 
 export interface FutureFeatureItem {
   id: string;
   title: string;
-  statusLabel: 'Will be implemented later';
+  statusLabel: 'Active' | 'Will be implemented later';
   description: string;
   iconName: string;
   category: string;

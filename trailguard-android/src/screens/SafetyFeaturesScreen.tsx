@@ -1,9 +1,7 @@
 /**
  * TRAILGUARD Android: More Safety Features Screen
  *
- * Professional informational showcase for upcoming safety roadmap features.
- * All items are clearly and explicitly labeled "Will be implemented later".
- * NEVER simulates fake alerts, fake telemetry, or mock emergency transmissions.
+ * Safety capability screen with honest active/planned status labels.
  */
 
 import React, { useState } from 'react';
@@ -77,7 +75,7 @@ export const SafetyFeaturesScreen: React.FC = () => {
           <Text style={styles.headerTitle}>More Safety Features</Text>
         </View>
         <Text style={styles.headerSubtitle}>
-          Planned mountaineering & emergency protocols scheduled for upcoming releases.
+          Active trip protection and planned backcountry safety capabilities.
         </Text>
       </View>
 
@@ -85,10 +83,10 @@ export const SafetyFeaturesScreen: React.FC = () => {
       <View style={styles.noticeCard}>
         <Info size={18} color="#0284c7" style={styles.noticeIcon} />
         <View style={styles.noticeContent}>
-          <Text style={styles.noticeTitle}>Development Roadmap</Text>
+          <Text style={styles.noticeTitle}>Safety capability status</Text>
           <Text style={styles.noticeText}>
-            All features below are planned for upcoming releases. They are clearly marked to
-            indicate they are not yet active in this version.
+            BLE nearby alerts and five-attempt safety check-ins are active in development builds.
+            Planned features remain clearly marked.
           </Text>
         </View>
       </View>
@@ -128,9 +126,9 @@ export const SafetyFeaturesScreen: React.FC = () => {
 
             {/* Strict Label Badge */}
             <View style={styles.badgeRow}>
-              <View style={styles.statusBadge}>
-                <View style={styles.statusDot} />
-                <Text style={styles.statusBadgeText}>{item.statusLabel}</Text>
+              <View style={[styles.statusBadge, item.statusLabel === 'Active' && styles.activeStatusBadge]}>
+                <View style={[styles.statusDot, item.statusLabel === 'Active' && styles.activeStatusDot]} />
+                <Text style={[styles.statusBadgeText, item.statusLabel === 'Active' && styles.activeStatusText]}>{item.statusLabel}</Text>
               </View>
             </View>
           </TouchableOpacity>
@@ -168,9 +166,9 @@ export const SafetyFeaturesScreen: React.FC = () => {
               </View>
 
               <View style={styles.modalBody}>
-                <View style={styles.modalStatusBadge}>
-                  <View style={styles.modalStatusDot} />
-                  <Text style={styles.modalStatusText}>{selectedFeature.statusLabel}</Text>
+                <View style={[styles.modalStatusBadge, selectedFeature.statusLabel === 'Active' && styles.activeStatusBadge]}>
+                  <View style={[styles.modalStatusDot, selectedFeature.statusLabel === 'Active' && styles.activeStatusDot]} />
+                  <Text style={[styles.modalStatusText, selectedFeature.statusLabel === 'Active' && styles.activeStatusText]}>{selectedFeature.statusLabel}</Text>
                 </View>
 
                 <Text style={styles.modalDescription}>{selectedFeature.description}</Text>
@@ -178,8 +176,9 @@ export const SafetyFeaturesScreen: React.FC = () => {
                 <View style={styles.modalInfoBox}>
                   <Info size={16} color="#0f172a" style={{ marginTop: 2 }} />
                   <Text style={styles.modalInfoText}>
-                    This feature is scheduled for a future release. No mock alerts or simulations
-                    are executed.
+                    {selectedFeature.statusLabel === 'Active'
+                      ? 'This capability runs during active navigation in a custom development or production build. BLE remains a best-effort nearby relay, not guaranteed rescue communication.'
+                      : 'This feature is scheduled for a future release. No mock alerts or simulations are executed.'}
                   </Text>
                 </View>
               </View>
@@ -354,6 +353,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#b45309',
   },
+  activeStatusBadge: { backgroundColor: '#dcfce7', borderColor: '#86efac' },
+  activeStatusDot: { backgroundColor: '#16a34a' },
+  activeStatusText: { color: '#166534' },
   footerSpacing: {
     height: 40,
   },
