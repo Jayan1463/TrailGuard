@@ -9,7 +9,7 @@
  * - Guaranteed visible map on both location selection and navigation screens.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -34,9 +34,11 @@ import { TerrainProfileCard } from '../components/terrain/TerrainProfileCard';
 import { locationService } from '../services/location/locationService';
 import { geocodingService } from '../services/geocoding/geocodingService';
 import { realRoutingService } from '../services/routing/realRoutingService';
-import { terrainRoutingEngine } from '../services/routing/terrainRoutingEngine';
+import { TerrainRoutingEngine, alpineDataset } from '../services/routing/terrainRoutingEngine';
+import { OffTrailRoutingEngine } from '../services/routing/offTrailRoutingEngine';
 import { navigationEngine } from '../services/navigation/navigationEngine';
-import { demService, BENCHMARK_LANDMARKS } from '../services/dem/demService';
+import { DemService, demService as bundledDemService, BENCHMARK_LANDMARKS } from '../services/dem/demService';
+import { fetchRemoteDemCorridor } from '../services/dem/remoteDemService';
 import {
   LatLngPoint,
   RealRouteResult,
@@ -45,13 +47,29 @@ import {
   NavigationSessionState,
   GeocodingResult,
 } from '../types/trail';
+import { TerrainSettingsPanel } from '../components/terrain/TerrainSettingsPanel';
+import { DEFAULT_TERRAIN_SETTINGS, loadTerrainSettings } from '../services/storage/terrainSettings';
+import { ImportedWorkspace, loadImportedWorkspace } from '../services/import/importStorage';
 import { colors } from '../theme/colors';
+import { tripSafetyMonitor } from '../services/safety/tripSafetyMonitor';
+import { TripSafetySession } from '../services/safety/safetyTypes';
 
 interface MapScreenProps {
   initialRoute?: RealRouteResult | null;
 }
 
 export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
+  const [settings, setSettings] = useState(DEFAULT_TERRAIN_SETTINGS);
+  const [workspace, setWorkspace] = useState<ImportedWorkspace>({});
+  const [activeDataset, setActiveDataset] = useState(alpineDataset);
+  const [demService, setDemService] = useState(bundledDemService);
+  const terrainRoutingEngine = useMemo(() => new TerrainRoutingEngine(activeDataset,demService), [activeDataset,demService]);
+  const offTrailRoutingEngine = useMemo(() => new OffTrailRoutingEngine(demService,workspace.overlays), [demService,workspace.overlays]);
+  useEffect(() => {
+    loadTerrainSettings().then(setSettings).catch(() => Alert.alert('Settings unavailable','Saved terrain settings could not be read. Defaults are active.'));
+    loadImportedWorkspace().then(({workspace,dem,dataset}) => {setWorkspace(workspace);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);})
+      .catch(() => Alert.alert('Import unavailable','Saved terrain data could not be read. Bundled data is active.'));
+  }, []);
   // Source (A) and Destination (B) Pin States - initialized to null
   const [pinA, setPinA] = useState<LatLngPoint | null>(initialRoute?.sourcePoint || null);
   const [pinB, setPinB] = useState<LatLngPoint | null>(initialRoute?.destinationPoint || null);
@@ -83,27 +101,15 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
   // Active Google Maps-Style Navigation HUD State
   const [isNavigating, setIsNavigating] = useState(false);
   const [navigationSession, setNavigationSession] = useState<NavigationSessionState | null>(null);
+  const [safetySession, setSafetySession] = useState<TripSafetySession | null>(null);
+
+  useEffect(() => tripSafetyMonitor.subscribe(setSafetySession), []);
+
+  const navigationRouteRef = useRef(realRoute);
+  useEffect(() => { navigationRouteRef.current = realRoute; }, [realRoute]);
 
   // Live Location Subscription Ref during navigation
   const navLocationUnsubscribeRef = useRef<(() => void) | null>(null);
-
-  // Acquire real device location on mount
-  useEffect(() => {
-    initDeviceLocation();
-    return () => {
-      if (navLocationUnsubscribeRef.current) {
-        navLocationUnsubscribeRef.current();
-      }
-    };
-  }, []);
-
-  const initDeviceLocation = async () => {
-    const status = await locationService.checkPermission();
-    setPermissionStatus(status);
-    if (status === 'granted') {
-      fetchPhysicalGPSLocation(false);
-    }
-  };
 
   const handleRequestPermission = async () => {
     const granted = await locationService.requestPermission();
@@ -287,6 +293,40 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
 
     setIsCalculating(true);
 
+    if (settings.routingMode === 'offTrail') {
+      showToast('Building a real elevation cost surface for this terrain...');
+      try {
+        let activeDem=demService,activeEngine=offTrailRoutingEngine;
+        if (!activeDem.isPointInCoverage(pinA) || !activeDem.isPointInCoverage(pinB)) {
+          showToast('Downloading a regional 30 m elevation grid…',12_000);
+          const remoteDataset=await fetchRemoteDemCorridor(pinA,pinB);
+          activeDem=new DemService(remoteDataset);activeEngine=new OffTrailRoutingEngine(activeDem);
+          setDemService(activeDem);setWorkspace(current=>({...current,dem:remoteDataset,overlays:[]}));
+        }
+        const multiResult = activeEngine.calculateRoute({
+          sourcePoint:pinA,destinationPoint:pinB,sourceName:pinAName,destinationName:pinBName,mode:modeToUse,
+          profile:settings.profile==='auto'?'balanced':settings.profile,customWeights:settings.weights,
+          maximumSlopePercent:settings.maximumOffTrailSlopePercent,
+        });
+        if (!multiResult.success || !multiResult.availableRoutes.length) {
+          setRealRoute(null);
+          Alert.alert('No Off-Trail Corridor',multiResult.message);
+          showToast(multiResult.message,4500);
+          return;
+        }
+        const primary=multiResult.availableRoutes[0];
+        setRealRoute(terrainRoutingEngine.toRealRouteResult(primary,multiResult.availableRoutes,pinAName,pinBName,pinA,pinB));
+        setIsPlannerCollapsed(true);
+        showToast(`Off-trail corridor ready: ${primary.totalDistanceKm} km, +${primary.elevationGainMeters}m`);
+      } catch (e:any) {
+        setRealRoute(null);
+        Alert.alert('Off-Trail Routing Error',e.message||'The terrain grid could not be searched.');
+      } finally {
+        setIsCalculating(false);
+      }
+      return;
+    }
+
     const isInsideA = terrainRoutingEngine.isInsideCoverage(pinA);
     const isInsideB = terrainRoutingEngine.isInsideCoverage(pinB);
 
@@ -296,6 +336,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
 
       try {
         const multiResult = terrainRoutingEngine.calculateMultiChoiceRoutes({
+          profile: settings.profile === 'auto' ? undefined : settings.profile, customWeights: settings.weights,
           sourcePoint: pinA,
           destinationPoint: pinB,
           sourceName: pinAName,
@@ -429,6 +470,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
 
     try {
       const multiResult = terrainRoutingEngine.calculateMultiChoiceRoutes({
+          profile: settings.profile === 'auto' ? undefined : settings.profile, customWeights: settings.weights,
         sourcePoint: startCoord,
         destinationPoint: endCoord,
         sourceName: 'Les Houches Trailhead (Alps)',
@@ -483,24 +525,57 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
       return;
     }
 
-    // Initialize navigation session
-    const session = navigationEngine.initializeNavigationSession(realRoute, userLocation);
+    let navigationLocation=userLocation;
+    if(!navigationLocation){
+      try{navigationLocation=await locationService.getCurrentPosition();if(navigationLocation)setUserLocation(navigationLocation);}catch{/* handled below */}
+    }
+    if(!navigationLocation){Alert.alert('GPS Required','Turn on location access and wait for a GPS fix before starting navigation.');return;}
+    const routeStart=realRoute.routeCoordinates[0];
+    const startDistance=navigationEngine.calculateDistanceMeters(navigationLocation.latitude,navigationLocation.longitude,routeStart[0],routeStart[1]);
+    if(startDistance>100){
+      const label=startDistance>=1000?`${(startDistance/1000).toFixed(1)} km`:`${Math.round(startDistance)} m`;
+      Alert.alert('Move to the Route Start',`Your phone is ${label} from Pin A. Starting here would immediately mark you off-route. Go to the selected start, or use your GPS as the new start and calculate the route again.`,[
+        {text:'Cancel',style:'cancel'},
+        {text:'Use GPS as Start',onPress:()=>{void assignPinA(navigationLocation!,'My Location (GPS)');showToast('Start changed to your GPS. Tap Calculate Route to create a route from here.',5000);}},
+      ]);return;
+    }
+
+    // Initialize navigation only after the phone is close to Pin A.
+    const session = navigationEngine.initializeNavigationSession(realRoute, navigationLocation);
     setNavigationSession(session);
     setIsNavigating(true);
+
+    void tripSafetyMonitor.start({
+      destination: realRoute.destinationPoint,
+      destinationName: realRoute.destinationName,
+      estimatedDurationMinutes: session.remainingDurationMinutes,
+      initialLocation: navigationLocation,
+    }).then(({ warnings }) => {
+      if (warnings.length) Alert.alert('Safety Monitoring Limited', warnings.join('\n\n'));
+      else showToast('Trip safety monitoring and nearby BLE relay are active.', 3500);
+    }).catch(error => {
+      Alert.alert('Safety Monitoring Unavailable', error instanceof Error ? error.message : 'The trip monitor could not start.');
+    });
 
     // Start live physical GPS subscription
     try {
       const unsub = await locationService.watchDeviceLocation(
-        (updatedLoc, heading, speed) => {
+        (updatedLoc, heading, speed, accuracy) => {
           setUserLocation(updatedLoc);
+          void tripSafetyMonitor.processLocation({
+            ...updatedLoc,
+            timestamp: Date.now(),
+            accuracyMeters: accuracy,
+          });
           setNavigationSession((prev) => {
-            if (!prev || !prev.isActive) return prev;
+            if (!prev || !prev.isActive || !navigationRouteRef.current) return prev;
             return navigationEngine.processLocationUpdate(
               prev,
               updatedLoc,
-              realRoute,
+              navigationRouteRef.current,
               heading,
-              speed
+              speed,
+              accuracy
             );
           });
         },
@@ -522,7 +597,32 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
     }
     setIsNavigating(false);
     setNavigationSession(null);
+    void tripSafetyMonitor.stop('ended');
     showToast('Navigation ended.');
+  };
+
+  useEffect(() => {
+    if (navigationSession?.hasArrived && safetySession?.active) {
+      void tripSafetyMonitor.stop('arrived');
+    }
+  }, [navigationSession?.hasArrived, safetySession?.active]);
+
+  const handleAddRest = async (durationMinutes: number, label?: string) => {
+    if (!userLocation) {
+      Alert.alert('GPS Required', 'Wait for a reliable GPS position before adding a resting place.');
+      return;
+    }
+    try {
+      await tripSafetyMonitor.addRest({ durationMinutes, location: userLocation, label });
+      showToast(`Rest saved for ${durationMinutes} minutes. ETA and safety checks were adjusted.`, 4000);
+    } catch (error) {
+      Alert.alert('Rest Not Added', error instanceof Error ? error.message : 'Unable to add this rest.');
+    }
+  };
+
+  const handleEndRest = async () => {
+    await tripSafetyMonitor.endRest();
+    showToast('Rest ended. Movement monitoring resumed.');
   };
 
   // Recalculate route when off-route during navigation
@@ -530,8 +630,21 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
     if (!userLocation || !pinB) return;
     showToast('Recalculating route from current position...');
 
+    if(settings.routingMode==='offTrail'){
+      if(!demService.isPointInCoverage(userLocation)||!demService.isPointInCoverage(pinB)){
+        showToast('Off-trail reroute stopped: current position is outside DEM coverage.',4500);return;
+      }
+      const multi=offTrailRoutingEngine.calculateRoute({sourcePoint:userLocation,destinationPoint:pinB,sourceName:'Current Position',destinationName:pinBName,mode:travelMode,profile:settings.profile==='auto'?'balanced':settings.profile,customWeights:settings.weights,maximumSlopePercent:settings.maximumOffTrailSlopePercent});
+      if(!multi.success||!multi.availableRoutes.length){showToast(`Off-trail reroute stopped: ${multi.message}`,4500);return;}
+      const rerouted=terrainRoutingEngine.toRealRouteResult(multi.availableRoutes[0],multi.availableRoutes,'Current Position',pinBName,userLocation,pinB);
+      setRealRoute(rerouted);setPinA(userLocation);setPinAName('Current Position');
+      setNavigationSession(navigationEngine.initializeNavigationSession(rerouted,userLocation));
+      showToast('Off-trail terrain rerouting complete.');return;
+    }
+
     if (terrainRoutingEngine.isInsideCoverage(userLocation) && terrainRoutingEngine.isInsideCoverage(pinB)) {
       const multi = terrainRoutingEngine.calculateMultiChoiceRoutes({
+          profile: settings.profile === 'auto' ? undefined : settings.profile, customWeights: settings.weights,
         sourcePoint: userLocation,
         destinationPoint: pinB,
         sourceName: 'Current Position',
@@ -586,9 +699,19 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
     }
   };
 
+  // Subscribe to asynchronous permission/GPS results, with unmount cancellation.
+  useEffect(() => {
+    let active = true;
+    locationService.checkPermission().then(async status => {
+      if(!active)return; setPermissionStatus(status);
+      if(status==='granted') { const location=await locationService.getCurrentPosition(); if(active&&location)setUserLocation(location); }
+    }).catch(() => { if(active)setPermissionStatus('denied'); });
+    return () => { active=false; navLocationUnsubscribeRef.current?.(); };
+  }, []);
+
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle="dark-content" />
       
       {/* Hide standard header during active navigation for full-screen immersive HUD */}
       {!isNavigating && (
@@ -639,6 +762,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
       {/* Interactive Map Viewport (Takes full space on Navigation, flex on selection) */}
       <View style={styles.mapContainer}>
         <InteractiveMap
+          trailNetwork={activeDataset === alpineDataset ? undefined : activeDataset}
           realRoute={realRoute}
           pinA={pinA}
           pinB={pinB}
@@ -665,6 +789,9 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
             onEndNavigation={handleEndNavigation}
             onRecenter={() => fetchPhysicalGPSLocation(true)}
             onRecalculateRoute={handleRecalculateNavRoute}
+            safetySession={safetySession}
+            onAddRest={handleAddRest}
+            onEndRest={handleEndRest}
           />
         )}
       </View>
@@ -672,6 +799,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
       {/* Bottom Sheet for Calculated Route (When not actively navigating) */}
       {!isNavigating && realRoute && realRoute.success && (
         <RouteDetailsSheet
+          demService={demService}
           route={realRoute}
           userLocation={userLocation}
           onStartNavigation={handleStartNavigation}
@@ -693,31 +821,37 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
             <View style={styles.modalHeader}>
               <View style={styles.modalHeaderTitleRow}>
                 <Mountain size={20} color="#15803d" />
-                <Text style={styles.modalTitle}>DEM Terrain & Study Area</Text>
+                <Text style={styles.modalTitle}>Terrain tools</Text>
               </View>
-              <TouchableOpacity onPress={() => setIsDemModalOpen(false)} style={styles.closeBtn}>
+              <TouchableOpacity testID="close-terrain-tools" accessibilityLabel="Close terrain tools" onPress={() => setIsDemModalOpen(false)} style={styles.closeBtn}>
                 <X size={20} color="#64748b" />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} onSettings={(value) => {setSettings(value);setRealRoute(null);}} onImport={(value,dem,dataset) => {
+                handleEndNavigation();setWorkspace(value);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);setRealRoute(null);
+                setPinA(null);setPinB(null);setPinAName('Not selected');setPinBName('Not selected');
+              }} />}
+
               <View style={styles.datasetInfoBanner}>
-                <Text style={styles.datasetInfoTitle}>Copernicus DEM GLO-30 (30m Resolution)</Text>
+                <Text style={styles.datasetInfoTitle}>{demService.getMetadata().dataset}</Text>
                 <Text style={styles.datasetInfoText}>
-                  Genuine Digital Elevation Model raster provided by the European Space Agency & Airbus Defence.
-                  Study area covers Mont Blanc & Chamonix Valley [45.75°N–46.00°N, 6.70°E–7.05°E] in EPSG:4326.
+                  {demService.getMetadata().source} · {demService.getMetadata().crs}. Imported data requires independent field verification.
                 </Text>
               </View>
 
               {/* Action Preset Button */}
               <TouchableOpacity
                 style={styles.montBlancPresetBtn}
+                testID="load-mont-blanc-preset"
+                disabled={Boolean(workspace.dem || workspace.trailText)}
                 onPress={handleLoadMontBlancPreset}
                 activeOpacity={0.8}
               >
                 <CheckCircle size={16} color="#ffffff" />
                 <Text style={styles.montBlancPresetText}>
-                  Plan Mont Blanc Route (View DEM Profile)
+                  {workspace.dem || workspace.trailText ? 'Restore bundled data to use the Mont Blanc preset' : 'Plan Mont Blanc Route (View DEM Profile)'}
                 </Text>
               </TouchableOpacity>
 
@@ -795,8 +929,8 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 16,
-    maxHeight: '85%',
+    padding: 12,
+    maxHeight: '92%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,

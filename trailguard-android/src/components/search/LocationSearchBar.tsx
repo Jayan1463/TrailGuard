@@ -35,27 +35,15 @@ export const LocationSearchBar: React.FC<LocationSearchBarProps> = ({
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setResults([]);
-      setIsOpen(false);
-      return;
-    }
-
-    setIsOpen(true);
-    setIsSearching(true);
-
+    let active = true;
     const timer = setTimeout(async () => {
-      try {
-        const found = await geocodingService.searchGlobalPlaces(query, 6);
-        setResults(found);
-      } catch {
-        setResults([]);
-      } finally {
-        setIsSearching(false);
-      }
+      if (query.trim().length < 2) { setResults([]); setIsOpen(false); setIsSearching(false); return; }
+      setIsOpen(true); setIsSearching(true);
+      try { const found = await geocodingService.searchGlobalPlaces(query, 6); if(active) setResults(found); }
+      catch { if(active) setResults([]); }
+      finally { if(active) setIsSearching(false); }
     }, 350);
-
-    return () => clearTimeout(timer);
+    return () => { active=false; clearTimeout(timer); };
   }, [query]);
 
   const handleSelect = (item: GeocodingResult) => {

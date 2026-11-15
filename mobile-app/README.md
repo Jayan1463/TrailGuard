@@ -24,6 +24,16 @@ The current application uses Expo SDK 58, React Native 0.88, React 19, and TypeS
 - Light, dark, and system appearance modes.
 - iOS and Android foreground-location permission handling.
 
+## Using the mobile interface
+
+- The planner identifies the Silverpine demo coverage before planning. Unsupported start, destination, or stop coordinates show an inline explanation and disable planning; **Try demo** explicitly restores the sample endpoints and map region.
+- Tap **Plan your walk** to collapse the planner and reveal more of the map. Tap it again to expand. **Stops & options** contains waypoint ordering, trail-access limits, and the algorithm selector. The form scrolls while the primary actions remain available.
+- Changing an endpoint through search, GPS, coordinates, or the map clears the previous route. Switching tabs preserves the current planner. Changing walking pace updates the estimated duration.
+- Saved routes can be reopened from **Saved**. The empty library links back to Explore.
+- Settings show fixed restrictions and unavailable features honestly: hazard exclusion and node markers are always on; elevation-aware pacing is planned. Regional raster packs are not installed; only the synthetic routing graph is bundled.
+
+UI verification used local Playwright Chromium at 320, 393, and 430 px widths for coverage recovery, options, routing, themes, navigation, saved-route reload, and information screens. The browser preview substituted native map, GPS, safe-area and status-bar APIs; it does not validate physical-device map rendering, location permissions, or gestures. TypeScript, 25 routing tests, and an iOS Metro export also passed.
+
 ## Current dataset
 
 The bundled `Silverpine Alpine Reserve` demonstration dataset contains:

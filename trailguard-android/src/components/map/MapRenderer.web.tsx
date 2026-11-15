@@ -1,3 +1,4 @@
+import type { TrailNetworkDataset } from '../../types/trail';
 /**
  * TRAILGUARD Android: Web Map Renderer Fallback
  *
@@ -11,6 +12,7 @@ import { LatLngPoint, RealRouteResult } from '../../types/trail';
 import { colors } from '../../theme/colors';
 
 export interface MapRendererProps {
+  trailNetwork?: TrailNetworkDataset;
   realRoute?: RealRouteResult | null;
   pinA: LatLngPoint | null;
   pinB: LatLngPoint | null;
@@ -32,7 +34,8 @@ export interface MapRendererRef {
 export const MapRenderer = forwardRef<MapRendererRef, MapRendererProps>(
   (
     {
-      realRoute,
+      trailNetwork,
+  realRoute,
       pinA,
       pinB,
       pinAName = 'Source (A)',

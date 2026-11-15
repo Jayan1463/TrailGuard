@@ -46,7 +46,7 @@ export const RouteDetailsSheet: React.FC<Props> = ({ routeResult, comparisonRout
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { height: windowHeight } = useWindowDimensions();
-  const heights = useMemo(() => ({ collapsed: 178, partial: Math.min(360, windowHeight * 0.45), full: Math.min(650, windowHeight * 0.76) }), [windowHeight]);
+  const heights = useMemo(() => ({ collapsed: 220, partial: Math.min(360, windowHeight * 0.45), full: Math.min(650, windowHeight * 0.76) }), [windowHeight]);
   const [level, setLevel] = useState<SheetLevel>('collapsed');
   const [waypointsExpanded, setWaypointsExpanded] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -93,7 +93,7 @@ export const RouteDetailsSheet: React.FC<Props> = ({ routeResult, comparisonRout
           <View style={styles.headerCopy}>
             <View style={styles.successRow}>
               <CheckCircle2 size={14} color={colors.forest600} />
-              <Text style={styles.successText}>OPTIMAL ROUTE READY</Text>
+              <Text style={styles.successText}>DEMO ROUTE READY</Text>
             </View>
             <Text style={styles.routeTitle} numberOfLines={1}>{startNode?.name} → {destinationNode?.name}</Text>
           </View>
@@ -104,7 +104,7 @@ export const RouteDetailsSheet: React.FC<Props> = ({ routeResult, comparisonRout
       </View>
 
       <View style={styles.summaryRow}>
-        <SummaryMetric icon={<Footprints size={16} color={colors.forest600} />} value={distanceLabel} label="TRAIL COST" styles={styles} />
+        <SummaryMetric icon={<Footprints size={16} color={colors.forest600} />} value={distanceLabel} label="DISTANCE" styles={styles} />
         <View style={styles.summaryDivider} />
         <SummaryMetric icon={<Clock3 size={16} color={colors.infoBlue} />} value={`${durationHours ? `${durationHours}h ` : ''}${durationMinutes}m`} label="ESTIMATED" styles={styles} />
         <View style={styles.summaryDivider} />
@@ -201,30 +201,30 @@ const DetailCard = ({ label, value, caption, styles }: { label: string; value: s
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sheet: { marginHorizontal: 8, marginBottom: 6, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.elevatedBg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, shadowColor: colors.shadow, ...shadows.raised },
   dragRegion: { paddingHorizontal: 14 },
-  dragTouch: { height: 18, alignItems: 'center', justifyContent: 'center' },
+  dragTouch: { height: 44, alignItems: 'center', justifyContent: 'center' },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderDark },
   headerRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center' },
   headerCopy: { flex: 1, minWidth: 0 },
   successRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  successText: { color: colors.forest600, fontSize: 9, letterSpacing: 0.8, fontWeight: '800' },
+  successText: { color: colors.forest600, fontSize: 11, letterSpacing: 0.8, fontWeight: '800' },
   routeTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 2 },
-  closeButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
+  closeButton: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
   summaryRow: { height: 62, flexDirection: 'row', alignItems: 'center', marginHorizontal: 12, paddingHorizontal: 6, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
   summaryMetric: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   summaryDivider: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: colors.borderDark },
   summaryValue: { color: colors.textPrimary, fontSize: 13, fontWeight: '800', marginTop: 2 },
-  summaryLabel: { color: colors.textMuted, fontSize: 8, fontWeight: '800', letterSpacing: 0.6, marginTop: 1 },
+  summaryLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.6, marginTop: 1 },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
   infoBanner: { flexDirection: 'row', gap: 8, padding: 11, borderRadius: radii.md, backgroundColor: colors.infoBlueLight, marginBottom: 14 },
   infoCopy: { flex: 1, gap: 3 },
   infoText: { color: colors.textSecondary, fontSize: 11.5, lineHeight: 16 },
-  sectionLabel: { color: colors.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 0.9, marginBottom: 7 },
+  sectionLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.9, marginBottom: 7 },
   segmentedControl: { flexDirection: 'row', gap: 5, padding: 4, borderRadius: radii.md, backgroundColor: colors.surfaceMuted, marginBottom: 12 },
   segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10 },
   segmentActive: { backgroundColor: colors.forest700 },
   segmentValue: { color: colors.textPrimary, fontSize: 12, fontWeight: '800' },
-  segmentLabel: { color: colors.textMuted, fontSize: 9, marginTop: 1 },
+  segmentLabel: { color: colors.textMuted, fontSize: 11, marginTop: 1 },
   segmentValueActive: { color: '#ffffff' },
   detailGrid: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   detailCard: { flex: 1, borderRadius: radii.md, padding: 11, backgroundColor: colors.surfaceMuted },
@@ -245,8 +245,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   warningTitle: { color: colors.warningAmber, fontSize: 11, fontWeight: '800' },
   warningText: { color: colors.textSecondary, fontSize: 10.5, lineHeight: 15, marginTop: 2 },
   actions: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.cardBg },
-  saveButton: { flex: 1.5, height: 42, borderRadius: radii.md, backgroundColor: colors.forest700, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  saveButton: { flex: 1.5, height: 44, borderRadius: radii.md, backgroundColor: colors.forest700, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   saveText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
-  exportButton: { flex: 1, height: 42, borderRadius: radii.md, backgroundColor: colors.surfaceMuted, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  exportButton: { flex: 1, height: 44, borderRadius: radii.md, backgroundColor: colors.surfaceMuted, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   exportText: { color: colors.textPrimary, fontSize: 10.5, fontWeight: '700' },
 });

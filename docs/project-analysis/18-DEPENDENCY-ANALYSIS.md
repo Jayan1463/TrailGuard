@@ -4,7 +4,7 @@
 
 - Root web: React 18, Vite, TypeScript, Leaflet/React-Leaflet, Tailwind, Lucide icons.
 - TrailGuard Mobile SDK 58: Expo/React Native, React Native Maps, Expo Location/FileSystem/Sharing, AsyncStorage, gesture/safe-area helpers.
-- Advanced TrailGuard SDK 57: the Expo/native stack plus WebView and mapping/routing/terrain support in source.
+- Advanced TrailGuard SDK 58: the Expo/native stack plus WebView and mapping/routing/terrain support in source.
 - Cube API: Express, CORS, MySQL2, bcryptjs, jsonwebtoken, dotenv, TypeScript tooling.
 - Cube client SDK 57: Expo/React Native, Axios, WebView, Three.js-based rendering and UI helpers.
 - Testing: Vitest and TypeScript checks; package versions are locked in each `package-lock.json`.

@@ -1,5 +1,6 @@
+import { DemService } from '../services/dem/demService';
 import { describe, it, expect } from 'vitest';
-import { terrainRoutingEngine, DEFAULT_WEIGHT_PROFILES } from '../services/routing/terrainRoutingEngine';
+import { terrainRoutingEngine, TerrainRoutingEngine, DEFAULT_WEIGHT_PROFILES } from '../services/routing/terrainRoutingEngine';
 import { LatLngPoint } from '../types/trail';
 
 describe('TRAILGUARD: Terrain-Aware Routing Engine', () => {
@@ -170,7 +171,7 @@ describe('TRAILGUARD: Terrain-Aware Routing Engine', () => {
       for (const route of result.availableRoutes) {
         expect(Number.isFinite(route.totalOptimizationCost)).toBe(true);
         expect(route.totalOptimizationCost).toBeGreaterThan(0);
-        expect(route.optimizationCostUnit).toBe('weighted_meters');
+        expect(route.optimizationCostUnit).toBe(route.profileType === 'shortest' ? 'meters' : 'weighted_meters');
         expect(route.routeCoordinates[0][0]).toBeCloseTo(route.snappedSourcePoint!.latitude, 5);
         expect(route.routeCoordinates.at(-1)![0]).toBeCloseTo(route.snappedDestinationPoint!.latitude, 5);
       }
@@ -315,8 +316,11 @@ describe('TRAILGUARD: Terrain-Aware Routing Engine', () => {
         coordinates: [[45.89, 6.81], [45.89, 6.82]] as [number, number][],
       };
 
-      const flatSeconds = terrainRoutingEngine.calculateSegmentTraversalSeconds(flatSeg, flatFrom, flatTo, 'trekking');
-      const climbSeconds = terrainRoutingEngine.calculateSegmentTraversalSeconds(climbSeg, climbFrom, climbTo, 'trekking');
+      const grid = {dataset:'Test',source:'Fixture',crs:'EPSG:4326',bounds:{minLat:45.88,maxLat:45.90,minLon:6.81,maxLon:6.82},dimensions:{rows:2,cols:2},resolutionMeters:30,verticalAccuracyMeters:0,nodataValue:-9999};
+      const flatEngine = new TerrainRoutingEngine({areaName:'Test',region:'Test',nodes:[flatFrom,flatTo],segments:[flatSeg]},new DemService({...grid,elevations:[[1000,1000],[1000,1000]]}));
+      const climbEngine = new TerrainRoutingEngine({areaName:'Test',region:'Test',nodes:[climbFrom,climbTo],segments:[climbSeg]},new DemService({...grid,elevations:[[1000,1200],[1000,1200]]}));
+      const flatSeconds = flatEngine.calculateSegmentTraversalSeconds(flatSeg, flatFrom, flatTo, 'trekking');
+      const climbSeconds = climbEngine.calculateSegmentTraversalSeconds(climbSeg, climbFrom, climbTo, 'trekking');
 
       // 20% uphill climb must take much longer than flat ground
       expect(climbSeconds).toBeGreaterThan(flatSeconds * 1.5);

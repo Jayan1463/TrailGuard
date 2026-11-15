@@ -8,7 +8,7 @@ import { useTheme } from '../theme/ThemeContext';
 
 interface Props { onBack?: () => void; }
 const PACKS = [
-  { id: 'PACK-01', name: 'Silverpine Alpine Core', region: 'Central Swiss Alps', size: '42.8 MB', status: 'cached', zoom: 'z10–z17' },
+  { id: 'PACK-01', name: 'Silverpine Alpine Core', region: 'Central Swiss Alps', size: '42.8 MB', status: 'planned' as 'cached' | 'planned', zoom: 'z10–z17' },
   { id: 'PACK-02', name: 'Rhône Valley North Face', region: 'Valais Alps', size: '118.4 MB', status: 'planned', zoom: 'z11–z16' },
   { id: 'PACK-03', name: 'Oberland Glacier Extension', region: 'Bernese Highlands', size: '164.2 MB', status: 'planned', zoom: 'z11–z16' },
 ] as const;
@@ -40,7 +40,7 @@ export const OfflineMapsScreen: React.FC<Props> = ({ onBack }) => {
         </View>
 
         <Text style={styles.sectionTitle}>Regional map packs</Text>
-        <Text style={styles.sectionSubtitle}>Raster tiles for visual map browsing</Text>
+        <Text style={styles.sectionSubtitle}>Planned downloads · no regional tile packs installed</Text>
         {PACKS.map((pack) => (
           <TouchableOpacity key={pack.id} style={styles.packCard} onPress={() => openPack(pack)} accessibilityRole="button">
             <View style={[styles.packIcon, pack.status === 'cached' && styles.packIconActive]}>{pack.status === 'cached' ? <CheckCircle2 size={20} color={colors.forest600} /> : <CloudDownload size={20} color={colors.textMuted} />}</View>
@@ -62,36 +62,36 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   hero: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 22, backgroundColor: colors.forest950, marginBottom: 12 },
   heroIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(52,211,153,0.13)' },
   heroCopy: { flex: 1 },
-  heroEyebrow: { color: colors.emerald300, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
+  heroEyebrow: { color: colors.emerald300, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   heroTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700', marginTop: 3 },
-  heroText: { color: '#bad4c9', fontSize: 11.5, lineHeight: 17, marginTop: 5 },
+  heroText: { color: '#bad4c9', fontSize: 12, lineHeight: 17, marginTop: 5 },
   card: { padding: 14, borderRadius: 20, backgroundColor: colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginBottom: 20 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
   activeBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: radii.pill, backgroundColor: colors.forest50 },
-  activeText: { color: colors.forest700, fontSize: 8.5, fontWeight: '800' },
-  cardDescription: { color: colors.textSecondary, fontSize: 11.5, lineHeight: 17, marginTop: 10 },
+  activeText: { color: colors.forest600, fontSize: 12, fontWeight: '800' },
+  cardDescription: { color: colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 10 },
   stats: { flexDirection: 'row', marginVertical: 13, padding: 10, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
   stat: { flex: 1, alignItems: 'center' },
   statValue: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
-  statLabel: { color: colors.textMuted, fontSize: 8.5, fontWeight: '800', marginTop: 2 },
+  statLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '800', marginTop: 2 },
   verifyButton: { height: 44, borderRadius: radii.md, backgroundColor: colors.forest700, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   verifyText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
   sectionTitle: { color: colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  sectionSubtitle: { color: colors.textMuted, fontSize: 11, marginTop: 2, marginBottom: 10 },
+  sectionSubtitle: { color: colors.textMuted, fontSize: 12, marginTop: 2, marginBottom: 10 },
   packCard: { minHeight: 72, flexDirection: 'row', alignItems: 'center', padding: 11, borderRadius: 17, backgroundColor: colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginBottom: 8 },
-  packIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted, marginRight: 10 },
+  packIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted, marginRight: 10 },
   packIconActive: { backgroundColor: colors.forest50 },
   packCopy: { flex: 1, minWidth: 0 },
   packName: { color: colors.textPrimary, fontSize: 12.5, fontWeight: '700' },
-  packMeta: { color: colors.textMuted, fontSize: 9.5, marginTop: 3 },
+  packMeta: { color: colors.textMuted, fontSize: 12, marginTop: 3 },
   packBadge: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: radii.pill, backgroundColor: colors.surfaceMuted },
   packBadgeActive: { backgroundColor: colors.forest50 },
-  packBadgeText: { color: colors.textMuted, fontSize: 8, fontWeight: '800' },
-  packBadgeTextActive: { color: colors.forest700 },
+  packBadgeText: { color: colors.textMuted, fontSize: 12, fontWeight: '800' },
+  packBadgeTextActive: { color: colors.forest600 },
   infoCard: { flexDirection: 'row', gap: 10, padding: 13, borderRadius: radii.lg, backgroundColor: colors.infoBlueLight, marginTop: 8 },
   infoCopy: { flex: 1 },
   infoTitle: { color: colors.infoBlue, fontSize: 12, fontWeight: '800' },
-  infoText: { color: colors.textSecondary, fontSize: 10.5, lineHeight: 15, marginTop: 3 },
+  infoText: { color: colors.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 3 },
 });

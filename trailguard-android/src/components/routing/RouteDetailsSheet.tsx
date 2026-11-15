@@ -1,3 +1,4 @@
+import type { DemService } from '../../services/dem/demService';
 /**
  * TRAILGUARD Android: Route Details Bottom Sheet
  *
@@ -41,6 +42,7 @@ import { TerrainIntelligenceCard } from './TerrainIntelligenceCard';
 import { Mountain } from 'lucide-react-native';
 
 interface RouteDetailsSheetProps {
+  demService?: DemService;
   route: RealRouteResult;
   userLocation?: LatLngPoint | null;
   onStartNavigation: () => void;
@@ -51,6 +53,7 @@ interface RouteDetailsSheetProps {
 }
 
 export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
+  demService,
   route,
   userLocation,
   onStartNavigation,
@@ -60,6 +63,7 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<'steps' | 'terrain'>('steps');
+  const statusLabel = route.routeSource === 'offTrail' ? 'TERRAIN ROUTE READY' : 'REAL ROUTE READY';
 
   const renderStepIcon = (step: RealRouteStep) => {
     const type = step.maneuverType.toLowerCase();
@@ -99,7 +103,7 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
         <View style={styles.headerLeft}>
           <View style={styles.statusBadge}>
             <CheckCircle size={14} color="#15803d" />
-            <Text style={styles.statusBadgeText}>REAL ROUTE READY</Text>
+            <Text style={styles.statusBadgeText}>{statusLabel}</Text>
           </View>
           <View style={styles.modeBadge}>
             {renderModeIcon()}
@@ -136,28 +140,30 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
 
       {/* Main Metric Banner */}
       <View style={styles.metricRow}>
-        <View style={styles.metricCol}>
-          <Text style={styles.timeValue}>
-            {formatDuration(route.estimatedDurationMinutes * 60)}
-          </Text>
-          <View style={styles.subMetricRow}>
-            <Clock size={12} color={colors.text.secondary} />
-            <Text style={styles.metricLabel}>Est. Travel Time</Text>
-          </View>
-        </View>
-
-        <View style={styles.metricDivider} />
-
-        <View style={styles.metricCol}>
-          <Text style={styles.distValue}>
-            {route.totalDistanceKm.toFixed(1)}
-            <Text style={styles.unitText}> km</Text>
-          </Text>
-          <View style={styles.subMetricRow}>
-            <MapPin size={12} color={colors.text.secondary} />
-            <Text style={styles.metricLabel}>
-              {formatDistance(route.totalDistanceMeters)}
+        <View style={styles.metricStats}>
+          <View style={styles.metricCol}>
+            <Text style={styles.timeValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
+              {formatDuration(route.estimatedDurationMinutes * 60)}
             </Text>
+            <View style={styles.subMetricRow}>
+              <Clock size={12} color={colors.text.secondary} />
+              <Text style={styles.metricLabel} numberOfLines={1}>Est. Travel Time</Text>
+            </View>
+          </View>
+
+          <View style={styles.metricDivider} />
+
+          <View style={styles.metricCol}>
+            <Text style={styles.distValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
+              {route.totalDistanceKm.toFixed(1)}
+              <Text style={styles.unitText}> km</Text>
+            </Text>
+            <View style={styles.subMetricRow}>
+              <MapPin size={12} color={colors.text.secondary} />
+              <Text style={styles.metricLabel} numberOfLines={1}>
+                {formatDistance(route.totalDistanceMeters)}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -239,6 +245,7 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
 
               {/* Continuous Elevation Profile Graph */}
               <TerrainProfileCard
+                demService={demService}
                 route={route}
                 userLocation={userLocation}
                 onSelectBenchmark={onSelectBenchmark}
@@ -326,16 +333,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  metricStats: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
   metricCol: {
+    flex: 1,
+    minWidth: 0,
     alignItems: 'flex-start',
   },
   timeValue: {
-    fontSize: 18,
+    width: '100%',
+    fontSize: 17,
     fontWeight: '900',
     color: '#15803d',
   },
   distValue: {
-    fontSize: 16,
+    width: '100%',
+    fontSize: 15,
     fontWeight: '800',
     color: '#0f172a',
   },
@@ -350,7 +368,8 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   metricLabel: {
-    fontSize: 10,
+    flexShrink: 1,
+    fontSize: 9,
     color: colors.text.secondary,
     fontWeight: '500',
   },
@@ -360,7 +379,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#e2e8f0',
   },
   startNavBtn: {
-    flex: 1,
+    width: '47%',
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

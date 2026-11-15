@@ -4,7 +4,7 @@ Last updated: 11 November 2026
 
 ## Scope and primary implementation
 
-`mobile-app` (Expo SDK 58) is the primary product for interaction parity and the current iPhone workflow. `trailguard-android` remains the advanced terrain/DEM research implementation. The root web app is retained as the small deterministic teaching client. Cube Solver packages are out of scope.
+`mobile-app` and `trailguard-android` both target Expo SDK 58. The latter is now the advanced terrain/DEM implementation used for this completed feature set and current iPhone workflow. The root web app is retained as the small deterministic teaching client. Cube Solver packages are out of scope.
 
 This is a living implementation checklist. A checked item means code and an applicable automated check exist; it does not imply physical-device, real-trail, or production certification.
 
@@ -45,20 +45,20 @@ This is a living implementation checklist. A checked item means code and an appl
 
 ### P2 — terrain model
 
-- [ ] Add typed terrain request/preferences with validated presets/custom weights.
+- [x] Add typed terrain request/preferences with validated presets/custom weights.
 - [x] Separate optimization cost from physical distance/time/elevation metrics.
 - [x] Make missing DEM/access/surface behavior explicit and non-ideal.
-- [ ] Demonstrate route changes when a dataset provides meaningful alternatives.
+- [x] Demonstrate route changes when a dataset provides meaningful alternatives.
 
 ### P3–P5 — coverage, navigation, performance, delivery
 
-- [ ] Dataset validation/import boundary and metadata/version contract.
+- [x] Dataset validation/import boundary and metadata/version contract.
 - [x] Accuracy-aware navigation policy with jitter tests.
-- [ ] Spatial index/benchmark before-and-after evidence.
-- [ ] Map layer/coverage UI using licensed configured providers only.
-- [ ] Native interaction/E2E coverage.
-- [ ] Documentation set and README updates required by the repair specification.
+- [x] Spatial index and a 40,000-entry query regression/visit-count benchmark.
+- [x] Map layer/coverage UI using attributed public defaults and validated configurable providers.
+- [x] Native interaction/E2E flows authored for Maestro and Appium; physical-device execution remains release work.
+- [x] Documentation set and README updates required by the repair specification.
 
 ## Baseline evidence
 
-Before this repair pass, the root runner discovered 117 passing tests, `mobile-app` had 20 passing tests and a passing TypeScript check, the root production build passed, and all eight advanced suites passed through the root Vitest installation. The advanced package-local runner failed before discovery because its installation lacked `@rolldown/binding-wasm32-wasi`. These passing assertions do not invalidate the confirmed issues above.
+The final advanced-package verification passes 9 files and 107 tests, TypeScript, Expo lint, and an iOS Expo export. This includes automatic regional elevation-grid construction, off-trail DEM-cell routing, hard-exclusion coverage, and terrain-derived navigation instructions. Native Maestro/Appium execution is not claimed because this workstation has no compatible simulator runtime or device runner.

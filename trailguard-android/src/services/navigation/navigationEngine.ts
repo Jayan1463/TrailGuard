@@ -6,6 +6,8 @@
  * and detects off-route deviations for automatic recalculation.
  */
 
+import { closestPointOnPolyline } from '../gis/polyline';
+import { SpatialIndex } from '../gis/SpatialIndex';
 import { LatLngPoint, RealRouteResult, NavigationSessionState } from '../../types/trail';
 
 export interface NavigationPolicy {
@@ -150,6 +152,7 @@ export function initializeNavigationSession(
     isOffRoute: false,
     isRerouting: false,
     consecutiveOffRouteSamples: 0,
+    distanceFromRouteMeters:userLocation?getMinimumDistanceToRoute(userLocation,route.routeCoordinates):undefined,
   };
 }
 
@@ -169,67 +172,80 @@ export function processLocationUpdate(
     return currentState;
   }
 
-  let { currentStepIndex } = currentState;
-  const currentStep = route.steps[currentStepIndex];
-
-  // 1. Distance to current step's maneuver point
-  const distToManeuver = calculateDistanceMeters(
-    userLocation.latitude,
-    userLocation.longitude,
-    currentStep.location.latitude,
-    currentStep.location.longitude
-  );
-
-  // 2. Advance step if reached or passed
-  if (
-    distToManeuver <= Math.max(policy.stepCompletionMeters, (horizontalAccuracyMeters ?? 0) * policy.accuracyMultiplier) &&
-    currentStepIndex < route.steps.length - 1
-  ) {
-    currentStepIndex += 1;
+  const geometry = getRouteGeometry(route.routeCoordinates);
+  if (geometry.length === 0) return currentState;
+  const accuracy = Number.isFinite(horizontalAccuracyMeters) ? Math.max(0, horizontalAccuracyMeters!) : 0;
+  const threshold = Math.max(policy.offRouteMeters, accuracy * policy.accuracyMultiplier);
+  const nowMs = Date.now();
+  const elapsed = currentState.lastFixTimeMs ? Math.max(0, (nowMs-currentState.lastFixTimeMs)/1000) : 0;
+  const observedTravel = currentState.lastFixLocation ? calculateDistanceMeters(userLocation.latitude,userLocation.longitude,currentState.lastFixLocation.latitude,currentState.lastFixLocation.longitude) : 0;
+  const expectedTravel = Math.max(observedTravel, Math.max(0, speedMs ?? 0) * elapsed);
+  const candidates = geometry.index.near(userLocation.latitude,userLocation.longitude,threshold);
+  let best: { distance: number; progress: number; index: number; point: LatLngPoint; score: number } | undefined;
+  for (const i of candidates) {
+    const edge = geometry.edges[i];
+    const projected = closestPointOnPolyline(userLocation,[edge.a,edge.b]);
+    const progress = edge.start + projected.distanceAlongMeters;
+    const previous = currentState.progressMeters;
+    if (previous !== undefined && Math.abs(progress-previous) > Math.max(80,expectedTravel*2+accuracy*2)) continue;
+    const bearing = Math.atan2((edge.b[1]-edge.a[1])*Math.cos(edge.a[0]*Math.PI/180),edge.b[0]-edge.a[0])*180/Math.PI;
+    const headingDifference = heading !== undefined && heading >= 0 && (speedMs ?? 0) > 0.8 ? Math.abs(((bearing-heading+540)%360)-180) : 0;
+    const continuityPenalty = previous === undefined ? 0 : Math.abs(progress-previous-expectedTravel)*0.15;
+    const score = projected.distanceMeters + continuityPenalty + headingDifference/180*30;
+    if (!best || score < best.score) best={distance:projected.distanceMeters,progress,index:i,point:projected.point,score};
   }
-
-  // 3. Compute remaining distance along upcoming steps
-  let remainingDistance = 0;
-  for (let i = currentStepIndex; i < route.steps.length; i++) {
-    remainingDistance += route.steps[i].distanceMeters;
+  const distanceFromRouteMeters=best?.distance??getMinimumDistanceToRoute(userLocation,route.routeCoordinates);
+  const outside = !best || distanceFromRouteMeters > threshold;
+  const consecutiveOffRouteSamples = outside ? (currentState.consecutiveOffRouteSamples ?? 0)+1 : 0;
+  // Poor fixes can detect uncertainty but never advance the user to another branch.
+  const accepted = !outside && accuracy <= 100;
+  const progress = accepted ? best!.progress : currentState.progressMeters ?? 0;
+  const remainingFraction = Math.max(0,1-progress/geometry.length);
+  const end = route.routeCoordinates[route.routeCoordinates.length-1];
+  const endpointDistance = calculateDistanceMeters(userLocation.latitude,userLocation.longitude,...end);
+  const hasArrived = accepted && accuracy <= 30 && geometry.length-progress <= 15 && endpointDistance <= 20;
+  let currentStepIndex = currentState.currentStepIndex;
+  if (accepted) {
+    let previousAlong=0;
+    for (let i=0;i<route.steps.length;i++) {
+      const step=route.steps[i];
+      let nearest=Infinity, along=previousAlong;
+      for (const edge of geometry.edges) {
+        const projection=closestPointOnPolyline(step.location,[edge.a,edge.b]);
+        const candidate=edge.start+projection.distanceAlongMeters;
+        if(candidate+1<previousAlong) continue;
+        if(projection.distanceMeters<nearest){nearest=projection.distanceMeters;along=candidate;}
+      }
+      previousAlong=along;
+      if(progress+policy.stepCompletionMeters>=along) currentStepIndex=Math.min(i+1,route.steps.length-1);
+    }
   }
-
-  // 4. Compute remaining duration based on average speed (or remaining steps)
-  const remainingFraction =
-    route.totalDistanceMeters > 0 ? remainingDistance / route.totalDistanceMeters : 0;
-  const remainingDuration = Math.max(1, Math.round(route.estimatedDurationMinutes * remainingFraction));
-
-  // 5. Update ETA
-  const now = new Date();
-  const etaDate = new Date(now.getTime() + remainingDuration * 60000);
-
-  // 6. Check off-route condition
-  const distanceToPolyline = getMinimumDistanceToRoute(
-    userLocation,
-    route.routeCoordinates
-  );
-  const offRouteThreshold = Math.max(
-    policy.offRouteMeters,
-    (horizontalAccuracyMeters ?? 0) * policy.accuracyMultiplier
-  );
-  const outsideCorridor = distanceToPolyline > offRouteThreshold;
-  const consecutiveOffRouteSamples = outsideCorridor
-    ? (currentState.consecutiveOffRouteSamples ?? 0) + 1
-    : 0;
-  const isOffRoute = consecutiveOffRouteSamples >= policy.requiredConsecutiveOffRouteSamples;
-
-  return {
-    ...currentState,
-    currentStepIndex,
-    remainingDistanceMeters: Math.round(remainingDistance),
-    remainingDurationMinutes: remainingDuration,
-    estimatedArrivalTime: formatETA(etaDate),
-    distanceToNextStepMeters: Math.round(distToManeuver),
-    isOffRoute,
-    consecutiveOffRouteSamples,
-    lastKnownHeading: heading,
-    lastKnownSpeedMs: speedMs,
+  const next=route.steps[currentStepIndex];
+  const nextProjection=closestPointOnPolyline(next.location,route.routeCoordinates);
+  const remainingDuration = hasArrived ? 0 : Math.max(1,Math.round(route.estimatedDurationMinutes*remainingFraction));
+  return {...currentState, currentStepIndex, progressMeters:accepted ? progress : currentState.progressMeters,
+    matchedSegmentIndex:accepted ? best!.index : currentState.matchedSegmentIndex,
+    projectedLocation:accepted ? best!.point : currentState.projectedLocation,
+    remainingDistanceMeters:hasArrived ? 0 : Math.round(route.totalDistanceMeters*remainingFraction),
+    remainingDurationMinutes:remainingDuration,
+    estimatedArrivalTime:formatETA(new Date(nowMs+remainingDuration*60000)),
+    distanceToNextStepMeters:Math.max(0,Math.round(nextProjection.distanceAlongMeters-progress)),
+    isOffRoute:consecutiveOffRouteSamples>=policy.requiredConsecutiveOffRouteSamples, consecutiveOffRouteSamples,
+    lastKnownHeading:heading, lastKnownSpeedMs:speedMs, lastFixTimeMs:nowMs, lastFixLocation:userLocation,
+    hasArrived, isActive:!hasArrived, distanceFromRouteMeters,
   };
+}
+
+type RouteGeometry = {length:number;edges:{a:[number,number];b:[number,number];start:number}[];index:SpatialIndex<number>};
+const routeGeometryCache = new WeakMap<[number,number][],RouteGeometry>();
+function getRouteGeometry(coordinates:[number,number][]): RouteGeometry {
+  const cached=routeGeometryCache.get(coordinates);if(cached)return cached;
+  let length=0;const edges:RouteGeometry['edges']=[];
+  for(let i=1;i<coordinates.length;i++){
+    const a=coordinates[i-1],b=coordinates[i];edges.push({a,b,start:length});length+=calculateDistanceMeters(...a,...b);
+  }
+  const index=new SpatialIndex(edges.map((e,value)=>({value,minLat:Math.min(e.a[0],e.b[0]),maxLat:Math.max(e.a[0],e.b[0]),minLon:Math.min(e.a[1],e.b[1]),maxLon:Math.max(e.a[1],e.b[1])})));
+  const result={length,edges,index};routeGeometryCache.set(coordinates,result);return result;
 }
 
 export const navigationEngine = {

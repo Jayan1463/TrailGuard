@@ -1,8 +1,22 @@
-# TRAILGUARD — Mobile Location, Route Planning and Navigation App
+# TRAILGUARD — Terrain-Aware Mobile Route Planning and Navigation
 
-> **Repair status (11 November 2026):** weighted terrain A* now uses a proved per-request lower-bound heuristic and agrees with Dijkstra in regression tests; unavailable/directed edges are honored; reverse geometry and gain/loss are direction-correct; terrain cost requires complete DEM samples; and off-route warnings require accuracy-aware consecutive observations. Package-local tests pass 87/87. This remains a geographically bounded research prototype—not certified navigation. See [`../docs/REPAIR_AUDIT.md`](../docs/REPAIR_AUDIT.md), [`../docs/TERRAIN_COST_MODEL.md`](../docs/TERRAIN_COST_MODEL.md), and [`../docs/REMAINING_LIMITATIONS.md`](../docs/REMAINING_LIMITATIONS.md).
+> **Current status (12 November 2026):** upgraded to Expo SDK 58 and a custom development build. Off-trail mode builds a bounded elevation cost surface for endpoints outside the bundled/imported DEM. Native iOS/Android BLE central and peripheral roles, persistent arrival/stationary monitoring, five interactive safety reminders, unanswered-alert BLE escalation, and timed GPS rest stops are implemented. Package-local verification passes 10 files/114 tests, TypeScript, Expo lint, Expo Doctor, configuration generation, and a complete iOS simulator native build. This remains a research prototype—not certified navigation or guaranteed emergency communication. See [`../docs/REPAIR_AUDIT.md`](../docs/REPAIR_AUDIT.md), [`../docs/TERRAIN_COST_MODEL.md`](../docs/TERRAIN_COST_MODEL.md), and [`../docs/REMAINING_LIMITATIONS.md`](../docs/REMAINING_LIMITATIONS.md).
 
-**TRAILGUARD** is a genuine Android mobile application built with React Native, Expo, and TypeScript. It provides accurate physical GPS device location detection, worldwide source and destination selection, real road and pedestrian route calculation via the Open Source Routing Machine (OSRM), a Google Maps-like active navigation HUD, and an informational roadmap showcase of 10 upcoming safety features explicitly labeled **“Will be implemented later.”**
+**TRAILGUARD** is an iOS and Android application built with React Native, Expo, and TypeScript. It combines worldwide OSRM routing with a bundled/importable terrain graph, DEM-aware optimization, physical GPS navigation, and a mobile-first map interface.
+
+## Advanced terrain capabilities
+
+- Closest-point snapping to eligible trail segments with correct one-way splitting.
+- A separate off-trail A* cost-surface engine that traverses valid DEM cells without a trail graph or road-routing fallback.
+- Eight-directional terrain movement with diagonal corner-cut prevention, NoData/blocked-cell exclusion, mode-aware hard grade limits, ascent/descent, Tobler time, roughness, hazard, and confidence costs.
+- Shortest, balanced, easiest, fastest, minimum-ascent, minimum-steepness, vehicle, and custom objectives.
+- Persisted mobile sliders for distance, ascent, descent, steepness, surface, and track-grade preferences.
+- GPX and GeoJSON trail import plus JSON DEM and constrained EPSG:4326 GeoTIFF elevation import.
+- Portable versioned terrain-package JSON containing a DEM plus sparse blocked, land-cover resistance, hazard, and confidence overlays.
+- Spatially indexed candidate lookup for imported regional datasets.
+- Projected navigation progress with GPS accuracy, heading, continuity, arrival, and intersection handling.
+- Attributed NASA satellite context and IGN terrain overlays, plus optional configured licensed tile URLs.
+- Maestro settings-flow and Appium multi-touch map-gesture test definitions.
 
 ---
 
@@ -33,8 +47,8 @@
                                              ▼
                              🛡️ "More Safety Features"
                              - 10 Dedicated Roadmap Cards
-                             - Exact label: "Will be implemented later"
-                             - Zero simulated telemetry or fake calls
+                             - BLE relay and safety check-ins active
+                             - Remaining items honestly marked planned
 ```
 
 ---
@@ -86,22 +100,36 @@
 - **Off-Route Detection & Rerouting**: Detects when device deviates > 65m from route corridor, alerts user, and triggers one-tap recalculation from current GPS position.
 - **End Navigation**: Safely terminates GPS watch and returns to route planning.
 
-### 5. More Safety Features — Future Roadmap
-A dedicated tab and screen featuring **10 clean, professional cards**, each consistently and explicitly labeled **“Will be implemented later.”**:
+### 5. Trip Safety Monitoring, Rest Stops, and BLE Relay
+
+Starting navigation creates a persisted trip-safety session. It monitors the route destination, expected arrival time, meaningful GPS movement, acknowledgements, and rest periods in both foreground and background modes.
+
+- An arrival-radius match completes the safety session and cancels pending reminders.
+- Missing the calculated arrival time plus a five-minute grace period starts a safety check.
+- Remaining within an accuracy-adjusted radius for 15 minutes starts a stationary safety check.
+- Five local notifications are issued two minutes apart with **I'm OK**, **Resting 15 min**, and **Need help** actions.
+- An acknowledgement cancels remaining checks. A rest pauses stationary detection and extends the ETA.
+- After all five checks remain unanswered, the phone advertises a compact TrailGuard distress packet over a dedicated BLE GATT service.
+- Other TrailGuard phones navigating nearby scan for that service, validate/deduplicate the packet, and show the last known position.
+- Android uses a foreground connected-device service. iOS uses CoreBluetooth central/peripheral background modes.
+
+The navigation HUD provides **Add Rest**, optional rest naming, 10/15/30/60-minute durations, an updated ETA, an end-of-rest notification, and a **Resume** action. Rest locations use the current physical GPS fix and are persisted with the trip.
+
+The Safety Features tab contains ten capability cards. The current status is:
 
 1. **Offline Maps** — *Will be implemented later*
 2. **Offline Route Planning** — *Will be implemented later*
 3. **GPS Trek Tracking** — *Will be implemented later*
 4. **SOS Emergency Alert** — *Will be implemented later*
 5. **Emergency Contact Management** — *Will be implemented later*
-6. **BLE Nearby Safety Alerts** — *Will be implemented later*
+6. **BLE Nearby Safety Alerts** — **Active in a development/production build**
 7. **Satellite Emergency Communication** — *Will be implemented later*
 8. **Battery and Connectivity Monitoring** — *Will be implemented later*
-9. **Safety Check-ins** — *Will be implemented later*
+9. **Safety Check-ins** — **Active**
 10. **Trekking Control Centre** — *Will be implemented later*
 
-> [!NOTE]
-> These cards are informational placeholders only. They do not simulate fake alerts, fake emergency calls, or false telemetry. Tapping them displays a polite roadmap notice.
+> [!WARNING]
+> BLE is a short-range, best-effort peer alert. The receiving phone must have TrailGuard installed, Bluetooth permissions enabled, and nearby scanning active. Mobile operating systems may delay background discovery, and radio range varies with terrain, bodies, weather, hardware, and battery state. This feature does not contact emergency services and must not replace a PLB, satellite messenger, registered trip plan, or local rescue procedure.
 
 ---
 
@@ -112,55 +140,71 @@ A dedicated tab and screen featuring **10 clean, professional cards**, each cons
 | **Routing** | OSRM Public Server | **No API Key Required** | Free public usage. Configurable in code if using private OSRM or OpenRouteService key. |
 | **Global Geocoding** | Photon (Komoot / OSM) | **No API Key Required** | Free public rate-limited geocoding. |
 | **Reverse Geocoding** | Android Native Geocoder / OSM | **No API Key Required** | On-device native Geocoder on Android, fallback to OSM Nominatim. |
-| **Map Rendering** | `react-native-maps` + OSM Tiles | **No API Key Required in Expo Go** | Uses OpenStreetMap tiles (`tile.openstreetmap.org`). In Expo Go on Android, native Google Play Maps runs with Expo's built-in key. For standalone APK builds via EAS, provide your `googleMaps.apiKey` in `app.json`. |
+| **Map Rendering** | Leaflet WebView + attributed providers | **No API key for configured public layers** | Production use must follow each provider's licence, attribution, caching, and rate limits. |
+| **Nearby Safety Relay** | Native CoreBluetooth / Android BLE GATT | **No API key** | Requires a custom native build and another nearby TrailGuard device. No internet is required for the radio transfer. |
 
 ---
 
-## 💻 Exact PowerShell Commands
+## Install and start on an iPhone or Android phone
 
-Navigate to the project directory:
+BLE uses custom Swift and Kotlin code and therefore **does not run in Expo Go**. Install a TrailGuard development build on the phone first. The project is linked to Expo project `5b3c7dbd-bf30-44cc-a447-f3ba2d30d31e`.
 
-```powershell
-cd trailguard-android
-```
+Local iOS build on a Mac with Xcode and CocoaPods:
 
-### 1. Install Dependencies
-```powershell
+```bash
+cd /Users/mrithyunjayanm/Projects/SE/trailguard-android
 npm install
+npx expo prebuild --clean
+npx pod-install ios
+npx expo run:ios --device
 ```
 
-### 2. Run Test Suite (Vitest)
-```powershell
+Cloud development builds require intentionally uploading the project source to Expo and appropriate Apple/Android signing credentials:
+
+```bash
+npm run build:dev:ios
+npm run build:dev:android
+```
+
+After the custom development app is installed, start Metro and scan its QR from the TrailGuard development client—not Expo Go:
+
+```bash
+npm run start:dev-client
+```
+
+Keep the terminal open. Grant notifications, **Always** location, Bluetooth, and Android nearby-device permissions. BLE relay testing requires two physical phones with the same TrailGuard native build; simulators do not provide realistic BLE validation.
+
+## Off-trail routing
+
+Open **Terrain tools**, choose **Off-trail terrain**, select a hard maximum slope, save, and choose endpoints inside the active DEM. This mode does not snap to a registered trail and never falls back to OSRM. Cells with missing elevation, imported `blocked` constraints, or grades above the selected limit are excluded. If no valid corridor remains, route calculation fails instead of drawing a straight line.
+
+When both endpoints are outside the active DEM, the app downloads a bounded regional SRTM/Mapzen elevation grid through an OpenTopoData-compatible endpoint and then runs the same local cost-surface algorithm. The public default is rate-limited and intended for testing. Production deployments should set `EXPO_PUBLIC_ELEVATION_API_URL` to a controlled/self-hosted service and prepare offline regional packages before travel.
+
+For any region, import either a north-up EPSG:4326 DEM or a versioned terrain package:
+
+```json
+{
+  "version": 1,
+  "dem": { "dataset": "Regional DTM", "source": "Authority", "crs": "EPSG:4326", "bounds": {}, "dimensions": {}, "resolutionMeters": 10, "verticalAccuracyMeters": 2, "nodataValue": -9999, "elevations": [] },
+  "overlays": [
+    { "row": 120, "col": 88, "blocked": true, "confidence": 1 },
+    { "row": 121, "col": 88, "landCoverMultiplier": 3, "hazardPenalty": 5000, "confidence": 0.8 }
+  ]
+}
+```
+
+`landCoverMultiplier` is 1–100, `hazardPenalty` is non-negative, and `confidence` is 0–1. A bare DEM can calculate a slope-aware corridor, but field use requires authoritative obstacle, access, land-cover, closure, and hazard overlays. The route is always labeled as algorithmically generated and unverified.
+
+## Verification commands
+
+```bash
 npm test
-```
-*Executes 41 automated tests covering routing formatters, instruction generators, OSRM responses, error handlers, navigation step progression, off-route detection, and safety feature specification.*
-
-### 3. Verify TypeScript Compilation
-```powershell
-npx tsc --noEmit
+npm run typecheck
+npm run lint -- --quiet
+npx expo install --check
+npx expo export --platform ios --output-dir /tmp/trailguard-ios --clear
 ```
 
-### 4. Launch on Android
-```powershell
-npx expo start --android
-```
-Or start interactive Expo bundler:
-```powershell
-npx expo start
-```
+The automated suite contains 114 tests covering route objectives, directed splitting, automatic regional elevation grids, off-trail cost surfaces and hard exclusions, terrain-derived instructions, DEM behavior, imports/CRS validation, the spatial index, providers, navigation projection, trip completion, stationary/overdue detection, rest suppression/reset, and BLE escalation timing.
 
----
-
-## 📲 Testing on a Physical Android Phone
-
-1. Install **Expo Go** from Google Play Store on your Android phone.
-2. Connect your phone to the same Wi-Fi network as your computer (or connect via USB with USB debugging enabled).
-3. In PowerShell, run:
-   ```powershell
-   npx expo start
-   ```
-4. Open the camera or Expo Go on your Android phone and scan the displayed QR code.
-5. Grant Location Permission when prompted.
-6. Verify your real device GPS position appears with the blue pulsing marker and actual latitude/longitude in the header.
-7. Test selecting endpoints anywhere in the world and calculating genuine routes.
-8. Press **Start Navigation** to experience live Google Maps-like turn guidance.
+For native interaction automation, install Maestro or run an Appium server/device first, then use `npm run test:native:settings` or `npm run test:native:gestures`. These device tests are authored but were not executed on this workstation because no simulator/device runner is installed.

@@ -1,0 +1,53 @@
+appId: com.trailguard.app
+---
+- launchApp
+- tapOn:
+    id: open-terrain-tools
+- tapOn:
+    id: routing-mode-offtrail
+- scrollUntilVisible:
+    element:
+      id: maximum-offtrail-slope
+    direction: DOWN
+- swipe:
+    from:
+      id: maximum-offtrail-slope
+    direction: LEFT
+    duration: 600
+- tapOn:
+    id: objective-custom
+- scrollUntilVisible:
+    element:
+      id: weight-distanceWeight
+    direction: DOWN
+- swipe:
+    from:
+      id: weight-distanceWeight
+    direction: RIGHT
+    duration: 800
+- scrollUntilVisible:
+    element:
+      id: save-terrain-settings
+    direction: DOWN
+- tapOn:
+    id: save-terrain-settings
+- assertVisible: "Settings saved. Replan to apply them."
+- tapOn:
+    id: close-terrain-tools
+- stopApp
+- launchApp
+- tapOn:
+    id: open-terrain-tools
+- scrollUntilVisible:
+    element:
+      id: maximum-offtrail-slope
+    direction: DOWN
+- assertVisible:
+    id: maximum-offtrail-slope
+- scrollUntilVisible:
+    element:
+      id: weight-distanceWeight
+    direction: DOWN
+- assertVisible:
+    id: weight-distanceWeight
+- takeScreenshot: terrain-settings-persisted

@@ -103,8 +103,9 @@ describe('TRAILGUARD Navigation Engine', () => {
       const updated = processLocationUpdate(initial, nearManeuverPoint, sampleRoute);
 
       expect(updated.currentStepIndex).toBe(1);
-      // Remaining distance should now exclude step 0
-      expect(updated.remainingDistanceMeters).toBe(1700);
+      // A fix at departure must not discard the entire first leg.
+      expect(updated.remainingDistanceMeters).toBeGreaterThan(2490);
+      expect(updated.remainingDistanceMeters).toBeLessThanOrEqual(2500);
     });
 
     it('requires consecutive off-route samples before warning', () => {

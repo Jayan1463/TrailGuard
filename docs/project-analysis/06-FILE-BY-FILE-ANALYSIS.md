@@ -41,7 +41,7 @@ This catalog covers hand-maintained runtime, configuration, test, data, and docu
 - `src/data/trails/alpineTrailNetwork.json` and `src/data/dem/studyAreaDem.json` are compiled runtime datasets; their README records provenance/limitations.
 - `scratch/` holds acquisition, compilation, topology, and experiment scripts/data. It is development tooling, not app runtime.
 - Eight test files cover map rendering, dashboard UI, DEM, navigation, real routing, safety features, terrain routing, and local trail routing.
-- Package/config/assets target Expo SDK 57. `AGENTS.md` is contributor guidance, not runtime code.
+- Package/config/assets target Expo SDK 58. `AGENTS.md` is contributor guidance, not runtime code.
 
 ## Cube Solver API (`backend`, `database`)
 

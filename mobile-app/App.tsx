@@ -71,10 +71,10 @@ function TrailGuardApp() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar style={resolvedMode === 'dark' ? 'light' : currentTab === 'home' ? 'light' : 'dark'} />
+      <StatusBar style={resolvedMode === 'dark' ? 'light' : 'dark'} />
 
       <View style={styles.content}>
-        {currentTab === 'home' && (
+        <View style={{ flex: 1, display: currentTab === 'home' ? 'flex' : 'none' }} accessibilityElementsHidden={currentTab !== 'home'} importantForAccessibility={currentTab === 'home' ? 'auto' : 'no-hide-descendants'}>
           <MapScreen
             loadedSavedRoute={loadedSavedRoute}
             requestedNode={requestedNode}
@@ -83,9 +83,10 @@ function TrailGuardApp() {
             onClearRequestedNode={() => setRequestedNode(null)}
             onOpenDatasetInfo={() => navigateTo('network')}
           />
-        )}
+        </View>
         {currentTab === 'saved' && (
           <SavedRoutesScreen
+            onExplore={() => navigateTo('home')}
             onLoadRouteToMap={(route) => {
               setLoadedSavedRoute(route);
               navigateTo('home');
@@ -118,7 +119,7 @@ function TrailGuardApp() {
           {MAIN_TABS.map((tab) => {
             const active = currentTab === tab.id;
             const Icon = tab.icon;
-            const activeColor = tab.id === 'safety' ? colors.crimson600 : colors.forest700;
+            const activeColor = tab.id === 'safety' ? colors.crimson600 : colors.forest600;
             return (
               <TouchableOpacity
                 key={tab.id}
@@ -194,5 +195,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   tab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2 },
   tabIconWrap: { width: 42, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
   tabIconWrapActive: { backgroundColor: colors.forest50 },
-  tabLabel: { color: colors.textLight, fontSize: 10.5, fontWeight: '600' },
+  tabLabel: { color: colors.textLight, fontSize: 12, fontWeight: '600' },
 });

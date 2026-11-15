@@ -132,7 +132,7 @@ export async function getCurrentDeviceLocation(): Promise<CurrentLocationResult>
  * Used during active navigation or live map tracking.
  */
 export async function watchDeviceLocation(
-  onLocationUpdate: (pos: LatLngPoint, heading?: number, speedMs?: number) => void,
+  onLocationUpdate: (pos: LatLngPoint, heading?: number, speedMs?: number, accuracy?: number) => void,
   onError?: (err: Error) => void
 ): Promise<() => void> {
   // Clear any existing subscription
@@ -164,7 +164,8 @@ export async function watchDeviceLocation(
             longitude: location.coords.longitude,
           },
           location.coords.heading ?? undefined,
-          location.coords.speed ?? undefined
+          location.coords.speed ?? undefined,
+          location.coords.accuracy ?? undefined
         );
       }
     );

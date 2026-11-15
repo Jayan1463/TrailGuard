@@ -7,7 +7,7 @@
  * 3. More Safety Features (10 upcoming safety roadmap features with label "Will be implemented later")
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -22,12 +22,23 @@ import SavedRoutesScreen from './src/screens/SavedRoutesScreen';
 import SafetyFeaturesScreen from './src/screens/SafetyFeaturesScreen';
 import { RealRouteResult, SavedRoute } from './src/types/trail';
 import { colors } from './src/theme/colors';
+import { initializeNotificationResponseHandling } from './src/services/safety/notificationService';
+import { initializeTripSafetyServices } from './src/services/safety/tripSafetyMonitor';
 
 type Tab = 'planner' | 'saved' | 'safety';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('planner');
   const [loadedRoute, setLoadedRoute] = useState<RealRouteResult | null>(null);
+
+  useEffect(() => {
+    const removeNotifications = initializeNotificationResponseHandling();
+    const removeSafetyServices = initializeTripSafetyServices();
+    return () => {
+      removeNotifications();
+      removeSafetyServices();
+    };
+  }, []);
 
   const handleLoadRouteInPlanner = (savedRoute: SavedRoute) => {
     // Reconstruct RealRouteResult for planner visualization
@@ -64,7 +75,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={styles.appRoot}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Tab Viewport */}
         <View style={styles.content}>

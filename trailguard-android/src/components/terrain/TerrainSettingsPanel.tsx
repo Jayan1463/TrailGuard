@@ -1,0 +1,42 @@
+import React, {useState} from 'react';
+import {View,Text,TouchableOpacity,StyleSheet,Alert} from 'react-native';
+import Slider from '@react-native-community/slider';
+import * as DocumentPicker from 'expo-document-picker';
+import {File} from 'expo-file-system';
+import {TerrainSettings,saveTerrainSettings,validateTerrainSettings} from '../../services/storage/terrainSettings';
+import {TerrainRoutingWeights} from '../../services/routing/terrainRoutingEngine';
+import {ImportedWorkspace,saveImportedWorkspace} from '../../services/import/importStorage';
+import {importTrailText,importGeoTiff,validateDem,validateTerrainCostSurfacePackage,MAX_IMPORT_BYTES} from '../../services/import/dataImport';
+import {DemService,demService} from '../../services/dem/demService';
+import {TrailNetworkDataset} from '../../types/trail';
+const objectives:TerrainSettings['profile'][]=['auto','shortest','fastest','minimumAscent','minimumSteepness','balanced','easiest','vehicle','custom'];
+const labels:Record<string,string>={auto:'Compare profiles',shortest:'Shortest',fastest:'Fastest',minimumAscent:'Minimum ascent',minimumSteepness:'Minimum steepness',balanced:'Balanced',easiest:'Easiest',vehicle:'Vehicle',custom:'Custom weights',distanceWeight:'Distance',slopeAscentWeight:'Ascent',slopeDescentWeight:'Descent',surfaceRoughnessWeight:'Roughness',vehicleTrackGradeWeight:'Track grade'};
+interface Props {settings:TerrainSettings;workspace:ImportedWorkspace;onSettings:(s:TerrainSettings)=>void;onImport:(w:ImportedWorkspace,d:DemService,network?:TrailNetworkDataset)=>void}
+export function TerrainSettingsPanel({settings,workspace,onSettings,onImport}:Props){
+ const [draft,setDraft]=useState(settings);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
+ const apply=async()=>{try{const value=validateTerrainSettings(draft);await saveTerrainSettings(value);onSettings(value);setMessage('Settings saved. Replan to apply them.');}catch(e){Alert.alert('Settings not saved',String(e));}};
+ const pick=async()=>{setBusy(true);try{
+  const result=await DocumentPicker.getDocumentAsync({copyToCacheDirectory:true,multiple:false,type:'*/*'});if(result.canceled)return;
+  const asset=result.assets[0];const f=new File(asset.uri);if((asset.size??f.size)>MAX_IMPORT_BYTES)throw new Error('File exceeds 32 MB. Crop it before import.');
+  let next={...workspace};const lower=asset.name.toLowerCase();
+  if(/\.tiff?$/.test(lower))next={...next,dem:await importGeoTiff(await f.arrayBuffer(),asset.name),overlays:[]};
+  else {const text=await f.text();if(lower.endsWith('.gpx'))next={...next,trailText:text,trailFormat:'gpx',trailName:asset.name};
+   else {const json=JSON.parse(text);if(json.dem&&json.overlays){const pack=validateTerrainCostSurfacePackage(json);next={...next,dem:pack.dem,overlays:pack.overlays};}else if(json.elevations){next={...next,dem:validateDem(json),overlays:[]};}else next={...next,trailText:text,trailFormat:'geojson',trailName:asset.name};}}
+  const dem=next.dem?new DemService(next.dem):demService;
+  const dataset=next.trailText&&next.trailFormat?importTrailText(next.trailText,next.trailFormat,dem,next.trailName):undefined;
+  await saveImportedWorkspace(next);onImport(next,dem,dataset);setMessage(`Imported ${asset.name}. User data is not independently verified.`);
+ }catch(e){Alert.alert('Import rejected',String(e));}finally{setBusy(false);}};
+ return <View style={s.card}><Text style={s.title}>Routing surface</Text><Text style={s.text}>Trail mode follows registered segments. Off-trail mode searches every valid DEM cell and never calls a road router.</Text>
+ <View style={s.choices}><TouchableOpacity testID="routing-mode-trail" accessibilityRole="button" accessibilityState={{selected:draft.routingMode==='trail'}} onPress={()=>setDraft({...draft,routingMode:'trail'})} style={[s.choice,draft.routingMode==='trail'&&s.active]}><Text style={{color:draft.routingMode==='trail'?'white':'#123a2c'}}>Verified trail graph</Text></TouchableOpacity><TouchableOpacity testID="routing-mode-offtrail" accessibilityRole="button" accessibilityState={{selected:draft.routingMode==='offTrail'}} onPress={()=>setDraft({...draft,routingMode:'offTrail'})} style={[s.choice,draft.routingMode==='offTrail'&&s.active]}><Text style={{color:draft.routingMode==='offTrail'?'white':'#123a2c'}}>Off-trail terrain</Text></TouchableOpacity></View>
+ {draft.routingMode==='offTrail'&&<View><Text style={s.text}>Hard maximum slope: {draft.maximumOffTrailSlopePercent.toFixed(0)}%</Text><Slider testID="maximum-offtrail-slope" accessibilityLabel="Maximum off-trail slope" minimumValue={5} maximumValue={80} step={1} value={draft.maximumOffTrailSlopePercent} onValueChange={maximumOffTrailSlopePercent=>setDraft(prev=>({...prev,maximumOffTrailSlopePercent}))}/><Text style={s.warning}>NoData cells and terrain above this grade are blocked. This generates an unverified corridor, not a certified trail.</Text></View>}
+ <Text style={s.title}>Terrain preferences</Text><Text style={s.text}>Choose the objective to optimize. Minimum steepness strongly avoids high grades.</Text>
+ <View style={s.choices}>{objectives.map(profile=><TouchableOpacity testID={`objective-${profile}`} key={profile} accessibilityRole="button" accessibilityState={{selected:draft.profile===profile}} onPress={()=>setDraft({...draft,profile})} style={[s.choice,draft.profile===profile&&s.active]}><Text style={{color:draft.profile===profile?'white':'#123a2c'}}>{labels[profile]}</Text></TouchableOpacity>)}</View>
+ {draft.profile==='custom'&&(Object.keys(draft.weights) as (keyof TerrainRoutingWeights)[]).map(key=><View key={key}><Text style={s.text}>{labels[key]}: {draft.weights[key].toFixed(1)}</Text><Slider testID={`weight-${key}`} accessibilityLabel={`${labels[key]} weight`} minimumValue={0} maximumValue={10} step={0.1} value={draft.weights[key]} onValueChange={value=>setDraft(prev=>({...prev,weights:{...prev.weights,[key]:value}}))}/></View>)}
+ <TouchableOpacity testID="save-terrain-settings" accessibilityRole="button" style={s.button} onPress={apply}><Text style={s.white}>Save terrain settings</Text></TouchableOpacity>
+ <Text style={s.title}>Your terrain data</Text><Text style={s.text}>Import a north-up WGS84 DEM JSON/GeoTIFF, or a terrain package containing DEM plus blocked, land-cover, hazard and confidence cells. GPX/GeoJSON is optional and used only by trail mode.</Text>
+ <Text style={s.text}>{workspace.trailName??'Bundled trail network'} · {workspace.dem?.dataset??'Bundled DEM'} · {workspace.overlays?.length??0} terrain constraints</Text>
+ <TouchableOpacity testID="import-terrain-data" accessibilityRole="button" disabled={busy} style={s.button} onPress={pick}><Text style={s.white}>{busy?'Importing…':'Import from device'}</Text></TouchableOpacity>
+ <TouchableOpacity accessibilityRole="button" style={s.choice} disabled={busy} onPress={async()=>{try{await saveImportedWorkspace({});onImport({},demService);setMessage('Bundled data restored.');}catch(e){Alert.alert('Reset failed',String(e));}}}><Text>Restore bundled data</Text></TouchableOpacity>
+ {!!message&&<Text accessibilityLiveRegion="polite" style={s.text}>{message}</Text>}</View>;
+}
+const s=StyleSheet.create({card:{padding:16,gap:12,backgroundColor:'#f0f7f3',borderRadius:16},title:{fontSize:17,fontWeight:'700',color:'#123a2c'},text:{fontSize:13,lineHeight:20,color:'#345348'},warning:{fontSize:12,lineHeight:18,color:'#92400e',backgroundColor:'#fef3c7',padding:10,borderRadius:8},choices:{flexDirection:'row',flexWrap:'wrap',gap:8},choice:{minHeight:44,padding:12,borderRadius:10,backgroundColor:'#e0ece4',justifyContent:'center'},active:{backgroundColor:'#047857'},button:{minHeight:48,padding:12,borderRadius:10,backgroundColor:'#047857',justifyContent:'center'},white:{color:'white',fontWeight:'700',textAlign:'center'}});

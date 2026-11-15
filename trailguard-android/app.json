@@ -2,23 +2,40 @@
   "expo": {
     "name": "TRAILGUARD",
     "slug": "trailguard-android",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#052e16",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.trailguard.app",
+      "bundleIdentifier": "com.mrithyunjayanm.trailguard",
+      "appleTeamId": "ZL88RGW58V",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "TRAILGUARD requires location access to display your real current position on the map and calculate live navigation routes."
+        "NSLocationWhenInUseUsageDescription": "TRAILGUARD uses your location for route navigation and safety monitoring.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "TRAILGUARD monitors arrival, prolonged stops and rest periods during an active trek, including while the app is in the background.",
+        "NSBluetoothAlwaysUsageDescription": "TRAILGUARD uses Bluetooth to receive nearby trekker safety alerts and broadcast an unanswered distress check after five attempts.",
+        "UIBackgroundModes": [
+          "location",
+          "bluetooth-central",
+          "bluetooth-peripheral"
+        ]
       }
     },
     "android": {
       "package": "com.trailguard.app",
+      "versionCode": 2,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "BLUETOOTH_SCAN",
+        "BLUETOOTH_CONNECT",
+        "BLUETOOTH_ADVERTISE",
+        "POST_NOTIFICATIONS",
         "INTERNET"
       ],
       "adaptiveIcon": {
@@ -36,11 +53,39 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "TRAILGUARD requires location access to display your real current position on the map and calculate live navigation routes."
+          "locationWhenInUsePermission": "TRAILGUARD uses your location for route navigation and safety monitoring.",
+          "locationAlwaysAndWhenInUsePermission": "TRAILGUARD monitors arrival, prolonged stops and rest periods during an active trek, including while the app is in the background.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#166534",
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-dev-client",
       "expo-font",
-      "expo-asset"
-    ]
+      "expo-asset",
+      "expo-status-bar",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# WorkManager 2.9.1 uses Room reflection during AndroidX Startup.\n# Preserve the generated implementation and its reflective constructor in release builds.\n-keep class androidx.work.impl.WorkDatabase_Impl {\n  <init>();\n}"
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5b3c7dbd-bf30-44cc-a447-f3ba2d30d31e"
+      }
+    },
+    "owner": "jayan-1463"
   }
 }

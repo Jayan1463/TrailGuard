@@ -1,32 +1,42 @@
 # Remaining Limitations and Next Steps
 
-## Highest-priority unfinished work
+Last updated: 12 November 2026
 
-1. **Shared core:** graph/routing code remains duplicated across three packages. Extract only after parity fixtures cover all clients.
-2. **Advanced segment snapping:** terrain routes still snap to eligible vertices rather than splitting the exact segment. Port the proven SDK 58 directed splitter with mode-aware candidates and connectivity selection.
-3. **Custom terrain settings:** named profiles work, but sliders/custom weights, fastest/minimum-ascent/minimum-steepness objectives, maximum-grade UI, and persisted terrain preferences are not implemented.
-4. **Dataset import:** no supported user GPX/GeoJSON/DEM import or CRS/topology validation workflow exists in the app.
-5. **Large-data performance:** snapping remains a full segment scan in mobile and must gain a measured spatial index before regional-scale graphs.
-6. **Navigation progress:** off-route filtering is accuracy-aware, but remaining distance still uses step totals rather than precise projected along-route progress; intersection map matching and rerouting hysteresis need expansion.
-7. **Native E2E:** tap, drag, waypoint reorder, camera independence, save/restore, and export require Maestro/Detox or equivalent device tests.
+## Completed in the advanced terrain package
 
-## Coverage and provider limitations
+The previously listed routing and mobile-delivery gaps are now implemented in `trailguard-android`:
 
-Silverpine is synthetic. Mont Blanc terrain is geographically bounded. OSRM worldwide routes are road-service results, not proof of off-road/terrain coverage. Public OSM/Photon/Nominatim/OSRM endpoints can throttle or fail and have privacy/usage policies. Satellite/hillshade/contour layers were not added because no properly licensed/configured production provider was supplied.
+- mode-aware closest-point snapping to segment geometry, including request-local directed edge splitting;
+- persisted custom terrain weights plus shortest, balanced, easiest, fastest, minimum-ascent, and minimum-steepness objectives;
+- validated GPX, GeoJSON, JSON DEM, and EPSG:4326 GeoTIFF import;
+- a bounded spatial index used by regional graph snapping and route map matching;
+- projected along-route navigation progress with accuracy-, continuity-, and heading-aware intersection matching;
+- mobile-first terrain controls, provider selection, imported-network rendering, and draggable endpoints;
+- configurable satellite, contour, and hillshade providers, with public NASA/IGN defaults and attribution;
+- Maestro settings-flow coverage and an Appium W3C multi-touch gesture runner.
+- DEM-cell off-trail least-cost routing with hard NoData, blocked-cell, corner-cut, and maximum-grade exclusions plus portable constraint overlays.
+- persistent ETA/stationary safety sessions, five interactive local reminders, timed GPS rest stops, and a native iOS/Android BLE GATT nearby-alert relay.
+
+The native test flows are checked into the repository, but they still need to be executed on a configured simulator or physical device. This workstation has no installed iOS Simulator runtime, Maestro, or Appium server, so this document does not claim a native-device pass.
+
+## Current product boundaries
+
+1. **Shared core:** graph and routing logic remains duplicated across the root web and two SDK 58 mobile packages. Extract it only after cross-client parity fixtures exist.
+2. **Imported topology:** the importer intentionally does not invent intersections where two lines merely cross. Producers must split real junctions or provide shared endpoint coordinates.
+3. **GeoTIFF scope:** imports accept north-up EPSG:4326 single-band elevation rasters. Projected, rotated, multi-band, and unsupported-compression rasters must be converted before import.
+4. **Provider coverage:** NASA Blue Marble is a low-resolution global context layer. The included IGN contour and hillshade layers are limited to the provider's published coverage; custom licensed tile URLs can be configured in `.env`.
+5. **Regional scale:** the spatial index avoids a full scan for nearby candidates, but very large national datasets still need tiling, streaming, and memory profiling on low-end phones.
+6. **Field validation:** the engine is geographically generic, but it can only reason over the imported evidence. A bare DEM does not identify cliffs, vegetation, water, access law, live weather, or recent hazards; those cells need authoritative overlays. Algorithms are regression-tested with deterministic fixtures, not certified against every terrain, GPS chipset, weather condition, or legal-access change.
 
 ## Safety limitations
 
-No verified dynamic hazard, closure, weather, legal-access, rescue, satellite, BLE, or emergency communications service exists. The UI must continue to label prototypes and must not call a route “safe”; at most it can describe static, sourced terrain/access inputs.
+The new BLE relay is implemented but remains a best-effort peer signal, not a verified rescue or emergency-communications service. It requires another nearby TrailGuard phone with Bluetooth permission and active scanning. iOS/Android may throttle background radio work; range varies substantially; a powered-off, force-quit, damaged, or depleted phone cannot relay. Alerts are intentionally anonymous and are not authenticated against a rescue authority, so a received packet must be assessed rather than treated as verified dispatch information. No dynamic hazard, closure, weather, rescue, satellite, SMS, or emergency-services integration exists. TrailGuard must not label a route as safe, and it does not replace a PLB, satellite messenger, registered trip plan, or official local guidance.
 
-## Storage compatibility
+## Recommended production work
 
-New saved routes use schema version 2 and include waypoints, snap policy, dataset identity/version, and optimization metadata. Legacy v1 routes are still accepted with explicit defaults. A future data model change needs a formal migration registry rather than more implicit defaults.
-
-## Exact next implementation sequence
-
-1. Add mode-aware segment candidates/splitting to `TerrainRoutingEngine` and directed same-edge tests.
-2. Introduce typed `TerrainRoutingRequest`/validated custom preference schema and a responsive settings sheet.
-3. Add spatial index with before/after benchmarks on ≥100k edges.
-4. Add projected along-route navigation progress, accuracy/heading-aware intersection matching, and reroute cooldown.
-5. Build a signed/versioned dataset import CLI first, then an app import UI.
-6. Add native E2E, accessibility, real-device performance, and field-validation protocols.
+1. Run the checked-in Maestro and Appium flows on supported iOS and Android devices and retain screenshots/logs as release evidence.
+2. Field-test projected progress and intersection matching using recorded GPS traces with accuracy and heading metadata.
+3. Benchmark imported graphs on target low-memory devices and add tiled/streamed storage when datasets exceed the measured memory budget.
+4. Obtain production tile-provider agreements where higher-resolution satellite or wider contour/hillshade coverage is required.
+5. Create a formal migration registry for future saved-route, preference, and imported-workspace schema changes.
+6. Run two-phone iOS/Android foreground and background BLE matrices, measure discovery latency/range/battery use, and retain device logs before any field release.

@@ -41,10 +41,6 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
     content: string;
   } | null>(null);
 
-  useEffect(() => {
-    loadSavedRoutes();
-  }, []);
-
   const loadSavedRoutes = async () => {
     setIsLoading(true);
     try {
@@ -56,6 +52,12 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    savedRoutesStorage.getAll().then(data => { if(active)setRoutes(data); }).catch(error => console.warn('Saved routes unavailable',error)).finally(() => { if(active)setIsLoading(false); });
+    return () => { active=false; };
+  }, []);
 
   const handleDelete = (route: SavedRoute) => {
     Alert.alert(
@@ -128,7 +130,7 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
           </View>
           <Text style={styles.emptyTitle}>No Saved Routes Yet</Text>
           <Text style={styles.emptySubtitle}>
-            Plan a trekking route on the map, then tap "Save Route" to keep it accessible offline anytime during your trek.
+            Plan a trekking route on the map, then tap “Save Route” to keep it accessible offline anytime during your trek.
           </Text>
         </View>
       ) : (

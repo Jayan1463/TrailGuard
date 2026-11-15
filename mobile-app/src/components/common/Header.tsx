@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowLeft, Info, Shield, SlidersHorizontal } from 'lucide-react-native';
+import { ArrowLeft, Info, Shield, MapPin } from 'lucide-react-native';
 import { radii, ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../theme/ThemeContext';
 
@@ -15,7 +15,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   title = 'TrailGuard',
-  subtitle = 'Shortest suitable trekking routes',
+  subtitle = 'Explore the Silverpine demo',
   showLogo = true,
   onBack,
   onOpenCoordInput,
@@ -43,7 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
       <View style={styles.actions}>
         {onOpenCoordInput && (
           <TouchableOpacity onPress={onOpenCoordInput} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Enter coordinates manually">
-            <SlidersHorizontal size={19} color={colors.textPrimary} />
+            <MapPin size={19} color={colors.textPrimary} />
           </TouchableOpacity>
         )}
         {onOpenInfo && (
@@ -63,10 +63,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border, zIndex: 60,
   },
   leading: { flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0, gap: 10 },
-  logo: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest900 },
+  logo: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest900 },
   titleBlock: { flex: 1, minWidth: 0 },
   title: { fontSize: 17, lineHeight: 21, fontWeight: '700', letterSpacing: -0.35, color: colors.textPrimary },
-  subtitle: { fontSize: 10.5, lineHeight: 14, color: colors.textMuted, marginTop: 1 },
+  subtitle: { fontSize: 12, lineHeight: 16, color: colors.textMuted, marginTop: 1 },
   actions: { flexDirection: 'row', gap: 8, marginLeft: 10 },
-  iconButton: { width: 38, height: 38, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  iconButton: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
 });

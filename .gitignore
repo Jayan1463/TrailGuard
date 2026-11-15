@@ -8,6 +8,11 @@ dist/
 build/
 web-build/
 
+# Generated mobile release artifacts
+*.apk
+*.aab
+*.ipa
+
 .env
 .env.*
 !.env.example

@@ -9,9 +9,9 @@ import { generateGeoJSON, generateGPX } from '../services/export/routeExport';
 import { radii, shadows, ThemeColors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-interface Props { onLoadRouteToMap: (route: RouteResult) => void; }
+interface Props { onExplore?: () => void; onLoadRouteToMap: (route: RouteResult) => void; }
 
-export const SavedRoutesScreen: React.FC<Props> = ({ onLoadRouteToMap }) => {
+export const SavedRoutesScreen: React.FC<Props> = ({ onLoadRouteToMap, onExplore }) => {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
@@ -96,6 +96,7 @@ export const SavedRoutesScreen: React.FC<Props> = ({ onLoadRouteToMap }) => {
           <View style={styles.emptyIcon}><Bookmark size={30} color={colors.forest600} /></View>
           <Text style={styles.emptyTitle}>Your routes will live here</Text>
           <Text style={styles.emptyText}>Plan a route on the map, then choose Save route to keep it available offline.</Text>
+          <TouchableOpacity style={[styles.primaryAction, { flex: 0, marginTop: 20, paddingHorizontal: 24, minHeight: 48 }]} onPress={onExplore} accessibilityRole="button"><Text style={styles.primaryActionText}>Explore trails</Text></TouchableOpacity>
         </View>
       ) : (
         <FlatList
@@ -156,22 +157,22 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   listContent: { padding: 14, paddingBottom: 30 },
   libraryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
   libraryCount: { color: colors.textPrimary, fontSize: 17, fontWeight: '700' },
-  libraryHint: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  libraryHint: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   clearButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radii.pill, backgroundColor: colors.crimson50 },
-  clearText: { color: colors.crimson600, fontSize: 11, fontWeight: '700' },
+  clearText: { color: colors.crimson600, fontSize: 12, fontWeight: '700' },
   card: { borderRadius: 20, backgroundColor: colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, padding: 13, marginBottom: 12, shadowColor: colors.shadow, ...shadows.soft },
   cardMain: { flexDirection: 'row', alignItems: 'center' },
-  routeGlyph: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.forest900, alignItems: 'center', justifyContent: 'center', marginRight: 11 },
+  routeGlyph: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.forest900, alignItems: 'center', justifyContent: 'center', marginRight: 11 },
   titleCopy: { flex: 1, minWidth: 0 },
   routeName: { color: colors.textPrimary, fontSize: 14.5, fontWeight: '700' },
-  routeEndpoints: { color: colors.textMuted, fontSize: 11, marginTop: 3 },
+  routeEndpoints: { color: colors.textMuted, fontSize: 12, marginTop: 3 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 13, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   metric: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  metricText: { color: colors.textSecondary, fontSize: 10.5, fontWeight: '600' },
+  metricText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
   algorithmBadge: { marginLeft: 'auto', paddingHorizontal: 8, paddingVertical: 4, borderRadius: radii.pill, backgroundColor: colors.forest50 },
-  algorithmText: { color: colors.forest700, fontSize: 9.5, fontWeight: '800' },
+  algorithmText: { color: colors.forest600, fontSize: 12, fontWeight: '800' },
   cardActions: { flexDirection: 'row', gap: 8 },
-  primaryAction: { flex: 1, height: 42, borderRadius: radii.md, backgroundColor: colors.forest700, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  primaryAction: { flex: 1, height: 44, borderRadius: radii.md, backgroundColor: colors.forest700, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   primaryActionText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
-  secondaryAction: { width: 42, height: 42, borderRadius: radii.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  secondaryAction: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
 });

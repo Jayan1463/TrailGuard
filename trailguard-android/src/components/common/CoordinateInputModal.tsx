@@ -36,12 +36,11 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
     initialCoords ? initialCoords.longitude.toFixed(5) : ''
   );
 
-  React.useEffect(() => {
-    if (visible && initialCoords) {
-      setLatText(initialCoords.latitude.toFixed(5));
-      setLngText(initialCoords.longitude.toFixed(5));
-    }
-  }, [visible, initialCoords]);
+  const [lastInput, setLastInput] = useState({ visible, initialCoords });
+  if (lastInput.visible !== visible || lastInput.initialCoords !== initialCoords) {
+    setLastInput({ visible, initialCoords });
+    if (visible) { setLatText(initialCoords?.latitude.toFixed(5) ?? ''); setLngText(initialCoords?.longitude.toFixed(5) ?? ''); }
+  }
 
   const handleApply = () => {
     const lat = parseFloat(latText.trim());
