@@ -176,6 +176,8 @@ Keep the terminal open. Grant notifications, **Always** location, Bluetooth, and
 
 ## Off-trail routing
 
+For the requested OpenStreetMap, Overpass, Copernicus, WorldCover, IMD, FIRMS, FSI, and Bhuvan sources, see [DATA_SOURCES.md](DATA_SOURCES.md). Terrain tools can download a bounded nearby OSM trail network, find Copernicus DEM catalog items, import a cropped WorldCover class raster, and open official weather, fire, and forest sites. The guide distinguishes route inputs from reference links and sources that require service access.
+
 Open **Terrain tools**, choose **Off-trail terrain**, select a hard maximum slope, save, and choose endpoints inside the active DEM. This mode does not snap to a registered trail and never falls back to OSRM. Cells with missing elevation, imported `blocked` constraints, or grades above the selected limit are excluded. If no valid corridor remains, route calculation fails instead of drawing a straight line.
 
 When both endpoints are outside the active DEM, the app downloads a bounded regional SRTM/Mapzen elevation grid through an OpenTopoData-compatible endpoint and then runs the same local cost-surface algorithm. The public default is rate-limited and intended for testing. Production deployments should set `EXPO_PUBLIC_ELEVATION_API_URL` to a controlled/self-hosted service and prepare offline regional packages before travel.

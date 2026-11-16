@@ -829,7 +829,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute }) => {
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} onSettings={(value) => {setSettings(value);setRealRoute(null);}} onImport={(value,dem,dataset) => {
+              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} trailSearchPoint={pinA??userLocation} onSettings={(value) => {setSettings(value);setRealRoute(null);}} onImport={(value,dem,dataset) => {
                 handleEndNavigation();setWorkspace(value);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);setRealRoute(null);
                 setPinA(null);setPinB(null);setPinAName('Not selected');setPinBName('Not selected');
               }} />}

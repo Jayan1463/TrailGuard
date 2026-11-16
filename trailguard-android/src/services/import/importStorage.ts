@@ -5,7 +5,7 @@ import { TrailNetworkDataset } from '../../types/trail';
 import { validateDem, importTrailText, validateTerrainCostSurfacePackage } from './dataImport';
 import { DemService, demService } from '../dem/demService';
 import { TerrainCellOverlay } from '../routing/offTrailRoutingEngine';
-export interface ImportedWorkspace { dem?:DEMDatasetHeader; overlays?:TerrainCellOverlay[]; trailText?:string; trailFormat?:'gpx'|'geojson'; trailName?:string }
+export interface ImportedWorkspace { dem?:DEMDatasetHeader; overlays?:TerrainCellOverlay[]; overlaySource?:string; trailText?:string; trailFormat?:'gpx'|'geojson'; trailName?:string }
 const KEY='@trailguard/import-workspace/v1';
 const validName=(name:string)=>/^terrain-workspace-[a-z0-9-]+\.json$/.test(name);
 export async function saveImportedWorkspace(value:ImportedWorkspace):Promise<void> {
