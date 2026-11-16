@@ -115,7 +115,7 @@ export function importTrailText(text:string,format:'gpx'|'geojson',dem:DemServic
     segments.push({id:`import-edge-${segments.length}`,name:typeof p.name==='string'?p.name:'Imported trail',startNodeId,endNodeId,distanceMeters:distance,
       coordinates:coords,status:p.status==='closed'||p.status==='restricted'?p.status:'open',difficulty:'moderate',bidirectional:!reverse&&p.oneway!==true&&p.oneway!=='yes'&&p.oneway!==1,
       surface:typeof p.surface==='string'?p.surface:'unknown',highway:typeof p.highway==='string'?p.highway:'path',tracktype:typeof p.tracktype==='string'?p.tracktype:undefined,
-      access:{trekking:p.foot!==false&&p.foot!=='no'&&p.access!=='private'&&p.access!=='no',jeep:bool(p.motor_vehicle),motorcycle:bool(p.motorcycle),mountainBike:bool(p.bicycle)}});
+      access:{trekking:p.foot!==false&&p.foot!=='no'&&p.foot!=='private'&&p.access!=='private'&&p.access!=='no',jeep:bool(p.motor_vehicle),motorcycle:bool(p.motorcycle),mountainBike:bool(p.bicycle)}});
   }
   if(!segments.length)throw new Error('Import has no nonzero trail segments.');
   return {areaName:name,region:'User supplied WGS84 dataset',disclaimer:'User-supplied geometry; access and trail conditions are unverified.',nodes,segments};

@@ -242,7 +242,7 @@ export class OffTrailRoutingEngine {
     const warnings=[
       'Algorithmically generated off-trail corridor; it is not a verified trail.',
       `Elevation cost surface: ${this.dem.getMetadata().dataset}.`,
-      'The current cost surface contains elevation and configured exclusions. Import land-cover, closure and hazard overlays before field use.',
+      this.overlay.size ? 'Imported terrain overlays affect this corridor; verify their source, age, and coverage before field use.' : 'No land-cover, closure, or hazard overlays are active. Import reviewed regional data before field use.',
       `Cells steeper than ${request.maximumSlopePercent}% or without elevation were excluded.`,
     ];
     if(maxGrade>=request.maximumSlopePercent*0.85)warnings.push('Route approaches the configured maximum slope.');
