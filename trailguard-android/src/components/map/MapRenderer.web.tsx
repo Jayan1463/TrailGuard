@@ -68,16 +68,16 @@ export const MapRenderer = forwardRef<MapRendererRef, MapRendererProps>(
                 : 'Acquiring GPS fix...'}
             </Text>
             <Text style={styles.statusLine}>
-              <Text style={{ fontWeight: '700', color: '#15803d' }}>Source (A): </Text>
+              <Text style={{ fontWeight: '700', color: '#111111' }}>Source (A): </Text>
               {pinA ? `${pinAName} (${pinA.latitude.toFixed(4)}, ${pinA.longitude.toFixed(4)})` : 'Not set'}
             </Text>
             <Text style={styles.statusLine}>
-              <Text style={{ fontWeight: '700', color: '#dc2626' }}>Destination (B): </Text>
+              <Text style={{ fontWeight: '700', color: '#444444' }}>Destination (B): </Text>
               {pinB ? `${pinBName} (${pinB.latitude.toFixed(4)}, ${pinB.longitude.toFixed(4)})` : 'Not set'}
             </Text>
             {realRoute && realRoute.success && (
               <Text style={styles.statusLine}>
-                <Text style={{ fontWeight: '700', color: '#2563eb' }}>Calculated Route: </Text>
+                <Text style={{ fontWeight: '700', color: '#333333' }}>Calculated Route: </Text>
                 {realRoute.totalDistanceKm.toFixed(1)} km ({realRoute.estimatedDurationMinutes} min, {realRoute.steps.length} steps)
               </Text>
             )}
@@ -106,20 +106,20 @@ MapRenderer.displayName = 'MapRendererWeb';
 const styles = StyleSheet.create({
   webContainer: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#171717',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   webMapNotice: {
-    backgroundColor: '#1e293b',
+    backgroundColor: '#292929',
     padding: 24,
     borderRadius: 16,
     maxWidth: 480,
     width: '100%',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#404040',
   },
   webTitle: {
     color: '#ffffff',
@@ -129,14 +129,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   webSubtitle: {
-    color: '#94a3b8',
+    color: '#9A9A9A',
     fontSize: 12,
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 16,
   },
   statusBox: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#171717',
     width: '100%',
     padding: 12,
     borderRadius: 8,
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   statusLine: {
-    color: '#e2e8f0',
+    color: '#E2E2E2',
     fontSize: 12,
   },
   tapHelper: {

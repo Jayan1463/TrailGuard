@@ -121,7 +121,9 @@ export interface SavedRoute {
   totalDistanceMeters: number;
   totalDistanceKm: number;
   estimatedDurationMinutes: number;
-  algorithm: RoutingAlgorithm;
+  algorithm: RoutingAlgorithm | 'OSRM' | 'Off-trail';
+  mode?: TravelMode;
+  navigationSteps?: RealRouteStep[];
   createdAt: string;
   routeCoordinates: [number, number][];
   pathNodeIds: string[];

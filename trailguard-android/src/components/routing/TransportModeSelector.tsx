@@ -13,6 +13,7 @@ import { StyleSheet, View, Text, TouchableOpacity, ScrollView } from 'react-nati
 import { Footprints, Shield, Bike, Compass } from 'lucide-react-native';
 import { TerrainTransportationMode } from '../../types/trail';
 import { colors } from '../../theme/colors';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 
 interface TransportModeSelectorProps {
   selectedMode: TerrainTransportationMode;
@@ -54,6 +55,7 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
   onSelectMode,
   disabled = false,
 }) => {
+  const { palette: p } = useExpeditionTheme();
   return (
     <View style={styles.container}>
       {/* Horizontal Mode Chips */}
@@ -64,7 +66,7 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
       >
         {MODES.map((mode) => {
           const isSelected = selectedMode === mode.id;
-          const activeColor = isSelected ? '#ffffff' : '#475569';
+          const activeColor = isSelected ? p.onAccent : p.muted;
 
           return (
             <TouchableOpacity
@@ -72,14 +74,18 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
               style={[
                 styles.modeChip,
                 isSelected && styles.modeChipSelected,
+                { backgroundColor: isSelected ? p.accent : p.raised, borderColor: isSelected ? p.accent : p.border },
                 disabled && styles.disabled,
               ]}
               onPress={() => onSelectMode(mode.id)}
               disabled={disabled}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`${mode.label} travel mode`}
+              accessibilityState={{ selected: isSelected, disabled }}
             >
               {mode.icon(activeColor)}
-              <Text style={[styles.modeLabel, isSelected && styles.modeLabelSelected]}>
+              <Text style={[styles.modeLabel, isSelected && styles.modeLabelSelected, { color: activeColor }]}>
                 {mode.label}
               </Text>
             </TouchableOpacity>
@@ -102,22 +108,24 @@ const styles = StyleSheet.create({
   modeChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     gap: 4,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
   },
   modeChipSelected: {
     backgroundColor: colors.primary,
     borderColor: colors.primaryDark,
   },
   modeLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: '#5A5A5A',
   },
   modeLabelSelected: {
     color: '#ffffff',

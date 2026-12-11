@@ -98,7 +98,7 @@ export const AlgorithmComparisonCard: React.FC<AlgorithmComparisonCardProps> = (
       {/* Verification Badges */}
       <View style={styles.verificationBox}>
         <View style={styles.verificationRow}>
-          <CheckCircle2 size={16} color={costMatch ? '#16a34a' : '#dc2626'} />
+          <CheckCircle2 size={16} color={costMatch ? '#333333' : '#444444'} />
           <Text style={styles.verificationText}>
             {costMatch
               ? 'Cost Equivalence Verified: Both algorithms arrived at the exact identical shortest path cost.'
@@ -107,7 +107,7 @@ export const AlgorithmComparisonCard: React.FC<AlgorithmComparisonCardProps> = (
         </View>
 
         <View style={styles.infoRow}>
-          <Zap size={15} color="#d97706" />
+          <Zap size={15} color="#555555" />
           <Text style={styles.infoText}>
             A* pruned search space using the admissible Haversine heuristic (
             {nodeSavings}% fewer nodes expanded in this topology).
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   },
   tableHeaderRow: {
     flexDirection: 'row',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderBottomWidth: 1,
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: '#F0F0F0',
     alignItems: 'center',
   },
   lastRow: {
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   },
   verificationBox: {
     marginTop: 10,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#F7F7F7',
     borderRadius: 8,
     padding: 10,
     gap: 8,
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   verificationText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#1e293b',
+    color: '#292929',
     flex: 1,
     lineHeight: 15,
   },
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 11,
-    color: '#475569',
+    color: '#5A5A5A',
     flex: 1,
     lineHeight: 15,
   },

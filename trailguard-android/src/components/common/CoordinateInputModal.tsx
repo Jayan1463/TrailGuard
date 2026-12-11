@@ -110,7 +110,7 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
             <TextInput
               style={styles.input}
               placeholder="e.g. 45.3340"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor="#9A9A9A"
               keyboardType="numeric"
               value={latText}
               onChangeText={setLatText}
@@ -125,7 +125,7 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
             <TextInput
               style={styles.input}
               placeholder="e.g. 6.8610"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor="#9A9A9A"
               keyboardType="numeric"
               value={lngText}
               onChangeText={setLngText}
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   },
   presetSection: {
     marginBottom: 18,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#F7F7F7',
     padding: 10,
     borderRadius: 8,
   },
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   presetChip: {
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#E2E2E2',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6,
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
   presetChipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#334155',
+    color: '#404040',
   },
   buttonRow: {
     flexDirection: 'row',

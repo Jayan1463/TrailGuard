@@ -1,0 +1,5 @@
+{
+  "enabledMcpjsonServers": [
+    "react-native-mcp"
+  ]
+}

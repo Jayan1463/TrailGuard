@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "type": "command",
+        "command": "node --input-type=module -e 'import { execFileSync } from \"node:child_process\";\nimport { createHash } from \"node:crypto\";\nimport { readFile } from \"node:fs/promises\";\nimport { dirname, join } from \"node:path\";\nlet start = \"/Users/mrithyunjayanm/Projects/SE/trailguard-android\";\nlet atGitRoot = true;\n\nlet dir = start;\nlet script;\nlet verifiedBytes;\nwhile (true) {\n  const candidate = join(dir, ...[\".cursor\",\"hooks\",\"rn-error-notify.mjs\"]);\n  try {\n    const bytes = await readFile(candidate);\n    if (createHash(\"sha256\").update(bytes).digest(\"hex\") === \"5e9005a9cb380ca9769f561157f056a6330cc1c1a08c7f378b639b5e3c34cc75\") { script = candidate; verifiedBytes = bytes; break; }\n  } catch {}\n  if (atGitRoot) break;\n  const parent = dirname(dir);\n  if (parent === dir) break;\n  dir = parent;\n}\nif (!script) throw new Error(\"Ceraph cursor runtime-error hook not found or changed; re-run Ceraph init\");\nprocess.env.CERAPH_HOOK_CLIENT = \"cursor\";\nprocess.env.CERAPH_HOOK_ROOT = \"/Users/mrithyunjayanm/Projects/SE/trailguard-android\";\nawait import(\"data:text/javascript;base64,\" + verifiedBytes.toString(\"base64\"));' # @ceraph/react-native-mcp:rn-error-notify",
+        "timeout": 15
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "command": "node --input-type=module -e 'import { execFileSync } from \"node:child_process\";\nimport { createHash } from \"node:crypto\";\nimport { readFile } from \"node:fs/promises\";\nimport { dirname, join } from \"node:path\";\nlet start = \"/Users/mrithyunjayanm/Projects/SE/trailguard-android\";\nlet atGitRoot = true;\n\nlet dir = start;\nlet script;\nlet verifiedBytes;\nwhile (true) {\n  const candidate = join(dir, ...[\".cursor\",\"hooks\",\"rn-error-notify.mjs\"]);\n  try {\n    const bytes = await readFile(candidate);\n    if (createHash(\"sha256\").update(bytes).digest(\"hex\") === \"5e9005a9cb380ca9769f561157f056a6330cc1c1a08c7f378b639b5e3c34cc75\") { script = candidate; verifiedBytes = bytes; break; }\n  } catch {}\n  if (atGitRoot) break;\n  const parent = dirname(dir);\n  if (parent === dir) break;\n  dir = parent;\n}\nif (!script) throw new Error(\"Ceraph cursor runtime-error hook not found or changed; re-run Ceraph init\");\nprocess.env.CERAPH_HOOK_CLIENT = \"cursor\";\nprocess.env.CERAPH_HOOK_ROOT = \"/Users/mrithyunjayanm/Projects/SE/trailguard-android\";\nawait import(\"data:text/javascript;base64,\" + verifiedBytes.toString(\"base64\"));' # @ceraph/react-native-mcp:rn-error-notify",
+        "timeout": 15,
+        "matcher": "^(?:Write|Delete|MCP:(?:ceraph|screen|rn|app|device)_.*)$"
+      }
+    ],
+    "stop": [
+      {
+        "type": "command",
+        "command": "node --input-type=module -e 'import { execFileSync } from \"node:child_process\";\nimport { createHash } from \"node:crypto\";\nimport { readFile } from \"node:fs/promises\";\nimport { dirname, join } from \"node:path\";\nlet start = \"/Users/mrithyunjayanm/Projects/SE/trailguard-android\";\nlet atGitRoot = true;\n\nlet dir = start;\nlet script;\nlet verifiedBytes;\nwhile (true) {\n  const candidate = join(dir, ...[\".cursor\",\"hooks\",\"rn-error-notify.mjs\"]);\n  try {\n    const bytes = await readFile(candidate);\n    if (createHash(\"sha256\").update(bytes).digest(\"hex\") === \"5e9005a9cb380ca9769f561157f056a6330cc1c1a08c7f378b639b5e3c34cc75\") { script = candidate; verifiedBytes = bytes; break; }\n  } catch {}\n  if (atGitRoot) break;\n  const parent = dirname(dir);\n  if (parent === dir) break;\n  dir = parent;\n}\nif (!script) throw new Error(\"Ceraph cursor runtime-error hook not found or changed; re-run Ceraph init\");\nprocess.env.CERAPH_HOOK_CLIENT = \"cursor\";\nprocess.env.CERAPH_HOOK_ROOT = \"/Users/mrithyunjayanm/Projects/SE/trailguard-android\";\nawait import(\"data:text/javascript;base64,\" + verifiedBytes.toString(\"base64\"));' # @ceraph/react-native-mcp:rn-error-notify",
+        "timeout": 15,
+        "loop_limit": 5,
+        "matcher": "^Stop$"
+      }
+    ]
+  },
+  "version": 1
+}

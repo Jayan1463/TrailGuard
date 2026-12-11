@@ -66,7 +66,7 @@ export const LocationSearchBar: React.FC<LocationSearchBarProps> = ({
         <TextInput
           style={styles.input}
           placeholder={placeholder}
-          placeholderTextColor="#94a3b8"
+          placeholderTextColor="#9A9A9A"
           value={query}
           onChangeText={setQuery}
           onFocus={() => {
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
     paddingHorizontal: 10,
     height: 38,
     shadowColor: '#000',
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 12,
-    color: '#0f172a',
+    color: '#171717',
     paddingVertical: 0,
   },
   spinner: {
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
     maxHeight: 220,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -177,15 +177,15 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: '#F0F0F0',
   },
   placeIconBox: {
     width: 30,
     height: 30,
     borderRadius: 6,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#F4F4F4',
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#D8D8D8',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
@@ -196,11 +196,11 @@ const styles = StyleSheet.create({
   resultName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#171717',
   },
   resultDesc: {
     fontSize: 11,
-    color: '#64748b',
+    color: '#6B6B6B',
     marginTop: 2,
   },
 });

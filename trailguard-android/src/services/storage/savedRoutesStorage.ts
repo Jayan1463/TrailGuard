@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { RouteResult, SavedRoute } from '../../types/trail';
+import { RealRouteResult, RouteResult, SavedRoute } from '../../types/trail';
 
 const STORAGE_KEY = '@trailguard_saved_routes_v1';
 
@@ -70,6 +70,29 @@ export const savedRoutesStorage = {
       console.error('Failed to save route to AsyncStorage:', error);
       throw new Error('Failed to persist route locally.');
     }
+  },
+
+  async saveRealRoute(route: RealRouteResult, customName?: string): Promise<SavedRoute> {
+    if (!route.success || route.routeCoordinates.length < 2) {
+      throw new Error('A complete calculated route is required.');
+    }
+    const saved: SavedRoute = {
+      id: `route_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      name: customName?.trim() || `${route.sourceName} to ${route.destinationName}`,
+      startNodeId: 'source', startNodeName: route.sourceName,
+      destinationNodeId: 'destination', destinationNodeName: route.destinationName,
+      totalDistanceMeters: route.totalDistanceMeters,
+      totalDistanceKm: route.totalDistanceKm,
+      estimatedDurationMinutes: route.estimatedDurationMinutes,
+      algorithm: route.routeSource === 'offTrail' ? 'Off-trail' : route.routeSource === 'road' ? 'OSRM' : 'A*',
+      mode: route.mode, navigationSteps: route.steps,
+      createdAt: new Date().toISOString(), routeCoordinates: route.routeCoordinates,
+      pathNodeIds: [], stepsCount: route.steps.length,
+      sourceCoordinates: route.sourcePoint, destinationCoordinates: route.destinationPoint,
+    };
+    const existing = await this.getAll();
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([saved, ...existing]));
+    return saved;
   },
 
   /**

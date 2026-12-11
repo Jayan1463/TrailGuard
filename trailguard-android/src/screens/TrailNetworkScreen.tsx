@@ -79,7 +79,7 @@ export const TrailNetworkScreen: React.FC = () => {
         <TextInput
           style={styles.searchInput}
           placeholder={`Filter ${tab}...`}
-          placeholderTextColor="#94a3b8"
+          placeholderTextColor="#9A9A9A"
           value={search}
           onChangeText={setSearch}
         />
@@ -110,11 +110,11 @@ export const TrailNetworkScreen: React.FC = () => {
                     ]}
                   >
                     {isClosed ? (
-                      <ShieldAlert size={12} color="#dc2626" />
+                      <ShieldAlert size={12} color="#444444" />
                     ) : isRestricted ? (
-                      <AlertTriangle size={12} color="#d97706" />
+                      <AlertTriangle size={12} color="#555555" />
                     ) : (
-                      <CheckCircle size={12} color="#16a34a" />
+                      <CheckCircle size={12} color="#333333" />
                     )}
                     <Text
                       style={[
@@ -293,42 +293,42 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   statusOpen: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#EEEEEE',
   },
   statusClosed: {
-    backgroundColor: '#fee2e2',
+    backgroundColor: '#E9E9E9',
   },
   statusRestricted: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: '#E5E5E5',
   },
   statusText: {
     fontSize: 10,
     fontWeight: '800',
   },
   statusTextOpen: {
-    color: '#15803d',
+    color: '#111111',
   },
   statusTextClosed: {
-    color: '#dc2626',
+    color: '#444444',
   },
   statusTextRestricted: {
-    color: '#b45309',
+    color: '#444444',
   },
   hazardNotice: {
-    backgroundColor: '#fef2f2',
+    backgroundColor: '#F5F5F5',
     borderLeftWidth: 3,
-    borderLeftColor: '#dc2626',
+    borderLeftColor: '#444444',
     padding: 6,
     borderRadius: 4,
     marginTop: 6,
   },
   hazardText: {
     fontSize: 11,
-    color: '#991b1b',
+    color: '#444444',
     fontWeight: '500',
   },
   nodeTypePill: {
-    backgroundColor: '#e0f2fe',
+    backgroundColor: '#EEEEEE',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   nodeTypeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#0369a1',
+    color: '#444444',
   },
   detailsRow: {
     flexDirection: 'row',

@@ -10,6 +10,7 @@ import { StyleSheet, View, Text } from 'react-native';
 import { ShieldCheck, MapPin, Radio } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
 import { LatLngPoint } from '../../types/trail';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 
 interface HeaderProps {
   title?: string;
@@ -24,16 +25,17 @@ export const Header: React.FC<HeaderProps> = ({
   userLocation,
   isLocating = false,
 }) => {
+  const { palette: p } = useExpeditionTheme();
   return (
-    <View style={styles.headerContainer}>
+    <View style={[styles.headerContainer, { backgroundColor: p.surface, borderBottomColor: p.border, elevation: 0 }]}>
       <View style={styles.titleRow}>
-        <View style={styles.logoIcon}>
-          <ShieldCheck size={18} color="#ffffff" />
+        <View style={[styles.logoIcon, { backgroundColor: p.raised }]}>
+          <ShieldCheck size={18} color={p.accent} />
         </View>
 
         <View style={styles.titleTextContainer}>
-          <Text style={styles.titleText}>{title}</Text>
-          <Text style={styles.subtitleText} numberOfLines={1}>
+          <Text style={[styles.titleText, { color: p.text }]}>{title}</Text>
+          <Text style={[styles.subtitleText, { color: p.muted }]} numberOfLines={1}>
             {userLocation
               ? `${userLocation.latitude.toFixed(4)}, ${userLocation.longitude.toFixed(4)}`
               : subtitle}
@@ -45,16 +47,18 @@ export const Header: React.FC<HeaderProps> = ({
           style={[
             styles.gpsPill,
             userLocation ? styles.gpsPillActive : styles.gpsPillSearching,
+            { backgroundColor: p.raised, borderColor: p.border },
           ]}
         >
           <Radio
             size={10}
-            color={userLocation ? '#15803d' : '#d97706'}
+            color={userLocation ? p.accent : p.warning}
           />
           <Text
             style={[
               styles.gpsPillText,
               userLocation ? styles.gpsPillTextActive : styles.gpsPillTextSearching,
+              { color: userLocation ? p.accent : p.warning },
             ]}
           >
             {userLocation ? 'GPS LIVE' : isLocating ? 'ACQUIRING...' : 'NO FIX'}
@@ -71,7 +75,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: '#E2E2E2',
     elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -97,13 +101,13 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#171717',
     letterSpacing: 0.3,
   },
   subtitleText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748b',
+    color: '#6B6B6B',
     marginTop: 0,
   },
   gpsPill: {
@@ -116,12 +120,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   gpsPillActive: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#bbf7d0',
+    backgroundColor: '#F4F4F4',
+    borderColor: '#D8D8D8',
   },
   gpsPillSearching: {
-    backgroundColor: '#fffbeb',
-    borderColor: '#fde68a',
+    backgroundColor: '#F6F6F6',
+    borderColor: '#CFCFCF',
   },
   gpsPillText: {
     fontSize: 9,
@@ -129,10 +133,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   gpsPillTextActive: {
-    color: '#15803d',
+    color: '#111111',
   },
   gpsPillTextSearching: {
-    color: '#b45309',
+    color: '#444444',
   },
 });
 
