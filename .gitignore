@@ -29,3 +29,7 @@ Thumbs.db
 !.vscode/settings.json
 *.apk
 trailguard-android/releases/
+
+.agents/
+.claude/
+.codex/
