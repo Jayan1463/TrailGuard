@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Locate, Route as RouteIcon, Trash2, Mountain } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 
 interface MapControlsProps {
   onRecenterGPS: () => void;
@@ -22,51 +23,52 @@ export const MapControls: React.FC<MapControlsProps> = ({
   hasPins,
   isLocating = false,
 }) => {
+  const { palette: p } = useExpeditionTheme();
   return (
     <View style={styles.floatingControls}>
       {onOpenDEM && (
         <TouchableOpacity
-          style={[styles.button, styles.demButton]}
+          style={[styles.button, styles.demButton, { backgroundColor: p.surface, borderColor: p.border }]}
           testID="open-terrain-tools"
           onPress={onOpenDEM}
           activeOpacity={0.8}
           accessibilityLabel="Open DEM Terrain Analysis & Study Area"
         >
-          <Mountain size={18} color="#15803d" />
+          <Mountain size={18} color={p.accent} />
         </TouchableOpacity>
       )}
       {hasActiveRoute && onFitRoute && (
         <TouchableOpacity
-          style={[styles.button, styles.routeButton]}
+          style={[styles.button, styles.routeButton, { backgroundColor: p.accent, borderColor: p.accent }]}
           onPress={onFitRoute}
           activeOpacity={0.8}
           accessibilityLabel="Fit map to full route"
         >
-          <RouteIcon size={18} color="#ffffff" />
+          <RouteIcon size={18} color={p.onAccent} />
         </TouchableOpacity>
       )}
 
       {hasPins && onClear && (
         <TouchableOpacity
-          style={styles.button}
+          style={[styles.button, { backgroundColor: p.surface, borderColor: p.border }]}
           onPress={onClear}
           activeOpacity={0.8}
           accessibilityLabel="Clear selected locations"
         >
-          <Trash2 size={16} color="#dc2626" />
+          <Trash2 size={16} color={p.text} />
         </TouchableOpacity>
       )}
 
       <TouchableOpacity
-        style={[styles.button, isLocating && styles.locatingButton]}
+        style={[styles.button, isLocating && styles.locatingButton, { backgroundColor: p.surface, borderColor: p.border }]}
         onPress={onRecenterGPS}
         activeOpacity={0.8}
         accessibilityLabel="Recenter map on device GPS position"
       >
         {isLocating ? (
-          <ActivityIndicator size="small" color={colors.primary} />
+          <ActivityIndicator size="small" color={p.accent} />
         ) : (
-          <Locate size={18} color={colors.primary} />
+          <Locate size={18} color={p.accent} />
         )}
       </TouchableOpacity>
     </View>
@@ -95,19 +97,19 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 4,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
   },
   routeButton: {
     backgroundColor: colors.primary,
     borderColor: colors.primaryDark,
   },
   demButton: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#bbf7d0',
+    backgroundColor: '#F4F4F4',
+    borderColor: '#D8D8D8',
   },
   locatingButton: {
     borderColor: colors.primary,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#F4F4F4',
   },
 });
 

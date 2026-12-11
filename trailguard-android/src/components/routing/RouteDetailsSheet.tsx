@@ -32,6 +32,7 @@ import {
   Flag,
   Shield,
   Compass,
+  Bookmark,
 } from 'lucide-react-native';
 import { RealRouteResult, RealRouteStep, LatLngPoint } from '../../types/trail';
 import { colors } from '../../theme/colors';
@@ -40,12 +41,15 @@ import { TerrainProfileCard } from '../terrain/TerrainProfileCard';
 import { RouteChoicesPanel } from './RouteChoicesPanel';
 import { TerrainIntelligenceCard } from './TerrainIntelligenceCard';
 import { Mountain } from 'lucide-react-native';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 
 interface RouteDetailsSheetProps {
   demService?: DemService;
   route: RealRouteResult;
   userLocation?: LatLngPoint | null;
   onStartNavigation: () => void;
+  onSaveRoute?: () => void;
+  isSaved?: boolean;
   onClose?: () => void;
   onSelectBenchmark?: (coord: LatLngPoint, name: string) => void;
   onLoadMontBlancPreset?: () => void;
@@ -57,10 +61,13 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
   route,
   userLocation,
   onStartNavigation,
+  onSaveRoute,
+  isSaved = false,
   onSelectBenchmark,
   onLoadMontBlancPreset,
   onSelectRouteChoice,
 }) => {
+  const { palette: p } = useExpeditionTheme();
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<'steps' | 'terrain'>('steps');
   const statusLabel = route.routeSource === 'offTrail' ? 'TERRAIN ROUTE READY' : 'REAL ROUTE READY';
@@ -69,31 +76,31 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
     const type = step.maneuverType.toLowerCase();
     const modifier = (step.maneuverModifier || '').toLowerCase();
 
-    if (type === 'arrive') return <Flag size={16} color="#15803d" />;
-    if (modifier.includes('uturn')) return <RotateCcw size={16} color="#475569" />;
-    if (modifier.includes('left')) return <CornerUpLeft size={16} color="#475569" />;
-    if (modifier.includes('right')) return <CornerUpRight size={16} color="#475569" />;
-    return <ArrowUp size={16} color="#475569" />;
+    if (type === 'arrive') return <Flag size={16} color={p.accent} />;
+    if (modifier.includes('uturn')) return <RotateCcw size={16} color="#5A5A5A" />;
+    if (modifier.includes('left')) return <CornerUpLeft size={16} color="#5A5A5A" />;
+    if (modifier.includes('right')) return <CornerUpRight size={16} color="#5A5A5A" />;
+    return <ArrowUp size={16} color="#5A5A5A" />;
   };
 
   const renderModeIcon = () => {
     if (route.mode === 'trekking' || route.mode === 'foot') {
-      return <Footprints size={16} color="#15803d" />;
+      return <Footprints size={16} color={p.accent} />;
     }
     if (route.mode === 'mountainBike' || route.mode === 'bike') {
-      return <Bike size={16} color="#15803d" />;
+      return <Bike size={16} color={p.accent} />;
     }
     if (route.mode === 'jeep') {
-      return <Shield size={16} color="#15803d" />;
+      return <Shield size={16} color={p.accent} />;
     }
     if (route.mode === 'motorcycle') {
-      return <Compass size={16} color="#15803d" />;
+      return <Compass size={16} color={p.accent} />;
     }
-    return <Car size={16} color="#15803d" />;
+    return <Car size={16} color={p.accent} />;
   };
 
   return (
-    <View style={styles.sheetContainer}>
+    <View style={[styles.sheetContainer, { backgroundColor: p.surface, borderTopColor: p.border }]}>
       {/* Top Header Row with Expand Toggle */}
       <TouchableOpacity
         style={styles.sheetHeader}
@@ -101,21 +108,21 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
         activeOpacity={0.8}
       >
         <View style={styles.headerLeft}>
-          <View style={styles.statusBadge}>
-            <CheckCircle size={14} color="#15803d" />
-            <Text style={styles.statusBadgeText}>{statusLabel}</Text>
+          <View style={[styles.statusBadge, { backgroundColor: p.raised, borderColor: p.border }]}>
+            <CheckCircle size={14} color={p.accent} />
+            <Text style={[styles.statusBadgeText, { color: p.accent }]}>{statusLabel}</Text>
           </View>
-          <View style={styles.modeBadge}>
+          <View style={[styles.modeBadge, { backgroundColor: p.raised }]}>
             {renderModeIcon()}
-            <Text style={styles.modeBadgeText}>
+            <Text style={[styles.modeBadgeText, { color: p.text }]}>
               {route.mode.toUpperCase()}
             </Text>
           </View>
         </View>
 
         <View style={styles.expandToggle}>
-          <Text style={styles.expandToggleText}>
-            {isExpanded ? 'Hide Steps' : `${route.steps.length} Steps`}
+          <Text style={[styles.expandToggleText, { color: p.muted }]}>
+            {isExpanded ? 'Hide details' : `Details · ${route.steps.length} turns`}
           </Text>
           {isExpanded ? (
             <ChevronDown size={18} color={colors.text.secondary} />
@@ -125,42 +132,29 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
         </View>
       </TouchableOpacity>
 
-      {/* MULTI-CHOICE ALTERNATIVE ROUTES PANEL */}
-      {route.alternativeRoutes && route.alternativeRoutes.length > 0 && (
-        <RouteChoicesPanel
-          choices={route.alternativeRoutes}
-          activeChoiceIndex={route.activeRouteIndex ?? 0}
-          onSelectChoice={(idx) => {
-            if (onSelectRouteChoice) {
-              onSelectRouteChoice(idx);
-            }
-          }}
-        />
-      )}
-
       {/* Main Metric Banner */}
       <View style={styles.metricRow}>
         <View style={styles.metricStats}>
           <View style={styles.metricCol}>
-            <Text style={styles.timeValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
+            <Text style={[styles.timeValue, { color: p.accent }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
               {formatDuration(route.estimatedDurationMinutes * 60)}
             </Text>
             <View style={styles.subMetricRow}>
               <Clock size={12} color={colors.text.secondary} />
-              <Text style={styles.metricLabel} numberOfLines={1}>Est. Travel Time</Text>
+              <Text style={[styles.metricLabel, { color: p.muted }]} numberOfLines={1}>Est. Travel Time</Text>
             </View>
           </View>
 
           <View style={styles.metricDivider} />
 
           <View style={styles.metricCol}>
-            <Text style={styles.distValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
+            <Text style={[styles.distValue, { color: p.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
               {route.totalDistanceKm.toFixed(1)}
               <Text style={styles.unitText}> km</Text>
             </Text>
             <View style={styles.subMetricRow}>
               <MapPin size={12} color={colors.text.secondary} />
-              <Text style={styles.metricLabel} numberOfLines={1}>
+              <Text style={[styles.metricLabel, { color: p.muted }]} numberOfLines={1}>
                 {formatDistance(route.totalDistanceMeters)}
               </Text>
             </View>
@@ -169,18 +163,21 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
 
         {/* PROMINENT START NAVIGATION BUTTON */}
         <TouchableOpacity
-          style={styles.startNavBtn}
+          style={[styles.startNavBtn, { backgroundColor: p.accent }]}
           onPress={onStartNavigation}
           activeOpacity={0.85}
         >
-          <Navigation size={18} color="#ffffff" />
-          <Text style={styles.startNavText}>Start Navigation</Text>
+          <Navigation size={18} color={p.onAccent} />
+          <Text style={[styles.startNavText, { color: p.onAccent }]}>Start Navigation</Text>
         </TouchableOpacity>
       </View>
+
+      {onSaveRoute && <TouchableOpacity testID="save-route" accessibilityRole="button" disabled={isSaved} style={[styles.saveRouteBtn, isSaved && styles.savedRouteBtn, { borderColor: p.border, backgroundColor: p.raised }]} onPress={onSaveRoute}><Bookmark size={17} color={p.accent} /><Text style={[styles.saveRouteText, { color: p.accent }]}>{isSaved ? 'Saved to Routes' : 'Save Route'}</Text></TouchableOpacity>}
 
       {/* EXPANDABLE SECTION (Turn-by-turn Steps or DEM Terrain Profile) */}
       {isExpanded && (
         <View style={styles.expandedWrap}>
+          {route.alternativeRoutes && route.alternativeRoutes.length > 0 && <RouteChoicesPanel choices={route.alternativeRoutes} activeChoiceIndex={route.activeRouteIndex ?? 0} onSelectChoice={idx => onSelectRouteChoice?.(idx)} />}
           {/* Tab Selector: Steps vs Terrain Profile */}
           <View style={styles.tabBar}>
             <TouchableOpacity
@@ -197,7 +194,7 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
               onPress={() => setActiveTab('terrain')}
             >
               <View style={styles.tabBtnRow}>
-                <Mountain size={13} color={activeTab === 'terrain' ? '#15803d' : '#64748b'} />
+                <Mountain size={13} color={activeTab === 'terrain' ? '#111111' : '#6B6B6B'} />
                 <Text style={[styles.tabBtnText, activeTab === 'terrain' && styles.tabBtnTextActive]}>
                   Terrain & DEM Profile
                 </Text>
@@ -260,6 +257,9 @@ export const RouteDetailsSheet: React.FC<RouteDetailsSheetProps> = ({
 };
 
 const styles = StyleSheet.create({
+  saveRouteBtn: { minHeight: 44, marginTop: 8, borderWidth: 1, borderColor: '#111111', borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  savedRouteBtn: { borderColor: '#D0D0D0', backgroundColor: '#F0F0F0' },
+  saveRouteText: { fontSize: 13, fontWeight: '800', color: '#111111' },
   sheetContainer: {
     backgroundColor: '#ffffff',
     borderTopLeftRadius: 14,
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 8,
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
+    borderTopColor: '#E2E2E2',
     paddingHorizontal: 12,
     paddingTop: 8,
     paddingBottom: 10,
@@ -290,24 +290,24 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#F4F4F4',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#D8D8D8',
     gap: 3,
   },
   statusBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#15803d',
+    color: '#111111',
     letterSpacing: 0.3,
   },
   modeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   modeBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#334155',
+    color: '#404040',
   },
   expandToggle: {
     flexDirection: 'row',
@@ -349,13 +349,13 @@ const styles = StyleSheet.create({
     width: '100%',
     fontSize: 17,
     fontWeight: '900',
-    color: '#15803d',
+    color: '#111111',
   },
   distValue: {
     width: '100%',
     fontSize: 15,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#171717',
   },
   unitText: {
     fontSize: 11,
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
   metricDivider: {
     width: 1,
     height: 26,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#E2E2E2',
   },
   startNavBtn: {
     width: '47%',
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     maxHeight: 240,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: '#F0F0F0',
     paddingTop: 8,
   },
   stepsContent: {
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   stepsSectionTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#64748b',
+    color: '#6B6B6B',
     textTransform: 'uppercase',
     marginBottom: 4,
     letterSpacing: 0.5,
@@ -424,14 +424,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f8fafc',
+    borderBottomColor: '#F7F7F7',
     gap: 10,
   },
   stepIconCircle: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -441,17 +441,17 @@ const styles = StyleSheet.create({
   stepInstruction: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0f172a',
+    color: '#171717',
   },
   stepRoadName: {
     fontSize: 11,
-    color: '#64748b',
+    color: '#6B6B6B',
     marginTop: 1,
   },
   stepDistance: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: '#404040',
   },
   expandedWrap: {
     marginTop: 10,
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     borderRadius: 8,
     padding: 3,
     marginBottom: 6,
@@ -487,10 +487,10 @@ const styles = StyleSheet.create({
   tabBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748b',
+    color: '#6B6B6B',
   },
   tabBtnTextActive: {
-    color: '#0f172a',
+    color: '#171717',
     fontWeight: '700',
   },
 });

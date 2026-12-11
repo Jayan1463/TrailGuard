@@ -95,7 +95,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               styles.selectionBadge,
               {
                 backgroundColor:
-                  activeSelectionMode === 'pinA' ? '#15803d' : '#dc2626',
+                  activeSelectionMode === 'pinA' ? '#111111' : '#444444',
               },
             ]}
           >
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     position: 'relative',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
   },
   selectionBanner: {
     position: 'absolute',
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   selectionText: {
-    color: '#f8fafc',
+    color: '#F7F7F7',
     fontSize: 11,
     fontWeight: '600',
     flex: 1,
@@ -188,12 +188,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#10b981',
+    borderLeftColor: '#4A4A4A',
     zIndex: 22,
     elevation: 4,
   },
   feedbackText: {
-    color: '#f8fafc',
+    color: '#F7F7F7',
     fontSize: 11,
     fontWeight: '600',
   },

@@ -67,6 +67,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
     ref
   ) => {
     const webViewRef = useRef<WebView>(null);
+    const hasCenteredOnFirstFix = useRef(false);
     const [isMapLoaded, setIsMapLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -139,6 +140,26 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       updateMapState();
     }, [pinA, pinB, pinAName, pinBName, userLocation, realRoute, isMapLoaded]);
 
+    // GPS often arrives after the WebView has chosen its neutral initial view.
+    // Center once, while leaving routes, imported trails, and later map panning alone.
+    useEffect(() => {
+      if (
+        !isMapLoaded ||
+        !userLocation ||
+        hasCenteredOnFirstFix.current ||
+        initialCenter ||
+        pinA ||
+        pinB ||
+        realRoute ||
+        trailNetwork
+      ) return;
+
+      hasCenteredOnFirstFix.current = true;
+      webViewRef.current?.injectJavaScript(
+        `window.trailguardMap?.flyTo([${userLocation.latitude}, ${userLocation.longitude}], 13, { animate: true, duration: 0.8 }); true;`
+      );
+    }, [isMapLoaded, userLocation, initialCenter, pinA, pinB, realRoute, trailNetwork]);
+
     const handleMessage = (event: any) => {
       try {
         const data = JSON.parse(event.nativeEvent.data);
@@ -179,7 +200,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       height: 100%;
       margin: 0;
       padding: 0;
-      background-color: #f1f5f9;
+      background-color: #F0F0F0;
       overflow: hidden;
       -webkit-tap-highlight-color: transparent;
     }
@@ -189,7 +210,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
     }
     .leaflet-control-layers {
       border-radius: 8px !important;
-      border: 1px solid #cbd5e1 !important;
+      border: 1px solid #D0D0D0 !important;
       box-shadow: 0 2px 6px rgba(0,0,0,0.15) !important;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
       font-size: 11px !important;
@@ -226,17 +247,17 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       border-right: 6px solid transparent;
       margin-top: -1px;
     }
-    .pin-start .pin-circle { background-color: #15803d; }
-    .pin-start .pin-tip { border-top: 8px solid #15803d; }
-    .pin-dest .pin-circle { background-color: #dc2626; }
-    .pin-dest .pin-tip { border-top: 8px solid #dc2626; }
+    .pin-start .pin-circle { background-color: #111111; }
+    .pin-start .pin-tip { border-top: 8px solid #111111; }
+    .pin-dest .pin-circle { background-color: #525252; }
+    .pin-dest .pin-tip { border-top: 8px solid #525252; }
 
     .gps-dot {
       width: 22px;
       height: 22px;
       border-radius: 11px;
-      background-color: rgba(37, 99, 235, 0.25);
-      border: 2px solid rgba(37, 99, 235, 0.8);
+      background-color: rgba(17, 17, 17, 0.2);
+      border: 2px solid rgba(17, 17, 17, 0.8);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -245,7 +266,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       width: 10px;
       height: 10px;
       border-radius: 5px;
-      background-color: #2563eb;
+      background-color: #111111;
       border: 1.5px solid #ffffff;
     }
   </style>
@@ -274,7 +295,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       window.updateImportedTrails=function(lines){
         if(importedTrails)map.removeLayer(importedTrails);
         importedTrails=null;
-        if(lines.length){importedTrails=L.polyline(lines,{color:'#7c3aed',weight:4,opacity:0.7,interactive:false}).addTo(map);map.fitBounds(importedTrails.getBounds(),{padding:[45,45],maxZoom:16});}
+        if(lines.length){importedTrails=L.polyline(lines,{color:'#555555',weight:4,opacity:0.7,interactive:false}).addTo(map);map.fitBounds(importedTrails.getBounds(),{padding:[45,45],maxZoom:16});}
       };
       // OpenStreetMap standard tiles (100% free, no API key required)
       var osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -410,7 +431,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       if (snapConnectorA) { map.removeLayer(snapConnectorA); snapConnectorA = null; }
       if (state.snappedPinA && state.snapDistanceA > 15 && state.pinA) {
         snapConnectorA = L.polyline([[state.pinA.lat, state.pinA.lng], [state.snappedPinA.lat, state.snappedPinA.lng]], {
-          color: '#15803d',
+          color: '#111111',
           weight: 2,
           opacity: 0.8,
           dashArray: '4, 4'
@@ -420,7 +441,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       if (snapConnectorB) { map.removeLayer(snapConnectorB); snapConnectorB = null; }
       if (state.snappedPinB && state.snapDistanceB > 15 && state.pinB) {
         snapConnectorB = L.polyline([[state.pinB.lat, state.pinB.lng], [state.snappedPinB.lat, state.snappedPinB.lng]], {
-          color: '#dc2626',
+          color: '#525252',
           weight: 2,
           opacity: 0.8,
           dashArray: '4, 4'
@@ -438,7 +459,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
           if (!altCoords || altCoords.length < 2) return;
           // Render alternative route in subtle dashed charcoal-slate
           var altPoly = L.polyline(altCoords, {
-            color: '#64748b',
+            color: '#666666',
             weight: 4,
             opacity: 0.7,
             dashArray: '5, 8',
@@ -452,12 +473,12 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
         if (routePolylineOuter) map.removeLayer(routePolylineOuter);
         if (routePolylineInner) map.removeLayer(routePolylineInner);
 
-        var strokeColor = state.isTerrainRoute ? '#15803d' : '#2563eb';
+        var strokeColor = '#111111';
 
         routePolylineOuter = L.polyline(state.routeCoordinates, {
-          color: '#0f172a',
-          weight: 7,
-          opacity: 0.5,
+          color: '#ffffff',
+          weight: 8,
+          opacity: 0.95,
           lineJoin: 'round'
         }).addTo(map);
 
@@ -481,7 +502,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
 
     return (
       <View style={styles.container}>
-        {tileNotice && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss map layer notice" onPress={()=>setTileNotice(null)} style={{position:'absolute',top:8,left:8,right:8,zIndex:50,padding:12,backgroundColor:'#fff3cd',borderRadius:10}}><Text>{tileNotice}</Text></TouchableOpacity>}
+        {tileNotice && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss map layer notice" onPress={()=>setTileNotice(null)} style={{position:'absolute',top:8,left:8,right:8,zIndex:50,padding:12,backgroundColor:'#eeeeee',borderRadius:10}}><Text>{tileNotice}</Text></TouchableOpacity>}
         <CompatibleWebView
           testID="terrain-map-webview"
           ref={webViewRef}
@@ -503,7 +524,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
 
         {loadError && (
           <View style={styles.errorBanner}>
-            <AlertTriangle size={18} color="#dc2626" />
+            <AlertTriangle size={18} color="#444444" />
             <Text style={styles.errorText}>Map tile connection issue: {loadError}</Text>
             <TouchableOpacity
               onPress={() => {
@@ -529,14 +550,14 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     position: 'relative',
   },
   webView: {
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
   },
   loadingContainer: {
     ...StyleSheet.absoluteFill,
@@ -556,9 +577,9 @@ const styles = StyleSheet.create({
     top: 10,
     left: 16,
     right: 16,
-    backgroundColor: '#fef2f2',
+    backgroundColor: '#F5F5F5',
     borderWidth: 1,
-    borderColor: '#fca5a5',
+    borderColor: '#dddddd',
     borderRadius: 8,
     padding: 10,
     flexDirection: 'row',
@@ -568,13 +589,13 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 12,
-    color: '#991b1b',
+    color: '#444444',
     flex: 1,
   },
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#dc2626',
+    backgroundColor: '#444444',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,

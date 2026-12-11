@@ -4,7 +4,7 @@
  * Safety capability screen with honest active/planned status labels.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -14,6 +14,7 @@ import {
   Modal,
   StatusBar,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   HardDrive,
   Compass,
@@ -33,9 +34,17 @@ import {
 import { colors } from '../theme/colors';
 import { FutureFeatureItem } from '../types/trail';
 import { SAFETY_FEATURES } from '../data/safetyFeaturesData';
+import { tripSafetyMonitor } from '../services/safety/tripSafetyMonitor';
+import { TripSafetySession } from '../services/safety/safetyTypes';
+import { useExpeditionTheme } from '../theme/ExpeditionTheme';
 
 export const SafetyFeaturesScreen: React.FC = () => {
+  const { palette: p } = useExpeditionTheme();
   const [selectedFeature, setSelectedFeature] = useState<FutureFeatureItem | null>(null);
+  const [session, setSession] = useState<TripSafetySession | null>(null);
+  useEffect(() => tripSafetyMonitor.subscribe(setSession), []);
+  const available = SAFETY_FEATURES.filter(item => item.statusLabel === 'Active');
+  const planned = SAFETY_FEATURES.filter(item => item.statusLabel !== 'Active');
 
   const renderIcon = (name: string, size = 22, color = colors.primary) => {
     switch (name) {
@@ -46,7 +55,7 @@ export const SafetyFeaturesScreen: React.FC = () => {
       case 'Footprints':
         return <Footprints size={size} color={color} />;
       case 'ShieldAlert':
-        return <ShieldAlert size={size} color="#b91c1c" />;
+        return <ShieldAlert size={size} color="#333333" />;
       case 'Users':
         return <Users size={size} color={color} />;
       case 'Radio':
@@ -65,28 +74,26 @@ export const SafetyFeaturesScreen: React.FC = () => {
   };
 
   return (
-    <View style={styles.screenContainer}>
-      <StatusBar barStyle="dark-content" />
+    <SafeAreaView style={[styles.screenContainer, { backgroundColor: p.background }]} edges={['top']}>
 
       {/* Screen Title Banner */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: p.background, borderBottomColor: p.border }]}>
         <View style={styles.headerRow}>
-          <Shield size={24} color={colors.primary} />
-          <Text style={styles.headerTitle}>More Safety Features</Text>
+          <Shield size={24} color={p.accent} />
+          <Text style={[styles.headerTitle, { color: p.text }]}>Safety centre</Text>
         </View>
-        <Text style={styles.headerSubtitle}>
-          Active trip protection and planned backcountry safety capabilities.
+        <Text style={[styles.headerSubtitle, { color: p.muted }]}>
+          Check-in and nearby alert tools for active trips.
         </Text>
       </View>
 
       {/* Notice Banner */}
-      <View style={styles.noticeCard}>
-        <Info size={18} color="#0284c7" style={styles.noticeIcon} />
+      <View style={[styles.noticeCard, { backgroundColor: p.surface, borderColor: p.border }]}>
+        <Info size={18} color={p.accent} style={styles.noticeIcon} />
         <View style={styles.noticeContent}>
-          <Text style={styles.noticeTitle}>Safety capability status</Text>
-          <Text style={styles.noticeText}>
-            BLE nearby alerts and five-attempt safety check-ins are active in development builds.
-            Planned features remain clearly marked.
+          <Text style={[styles.noticeTitle, { color: p.text }]}>{session?.active ? 'Trip monitoring active' : 'No active trip'}</Text>
+          <Text style={[styles.noticeText, { color: p.muted }]}>
+            {session?.active ? `Check-ins are monitoring your trip to ${session.destinationName}. BLE nearby alerts are best effort.` : 'Start navigation to activate trip check-ins. BLE nearby alerts are best effort in supported builds.'}
           </Text>
         </View>
       </View>
@@ -97,42 +104,44 @@ export const SafetyFeaturesScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {SAFETY_FEATURES.map((item, index) => (
+        <Text style={[styles.sectionTitle, { color: p.muted }]}>AVAILABLE CAPABILITIES</Text>
+        {available.map((item) => (
           <TouchableOpacity
             key={item.id}
-            style={styles.card}
+            style={[styles.card, { backgroundColor: p.surface, borderColor: p.border }]}
             activeOpacity={0.7}
             onPress={() => setSelectedFeature(item)}
           >
             <View style={styles.cardTopRow}>
-              <View style={styles.iconCircle}>
-                {renderIcon(item.iconName, 20, colors.primary)}
+              <View style={[styles.iconCircle, { backgroundColor: p.raised, borderColor: p.border }]}>
+                {renderIcon(item.iconName, 20, p.accent)}
               </View>
 
               <View style={styles.titleColumn}>
                 <View style={styles.categoryRow}>
-                  <Text style={styles.categoryText}>{item.category}</Text>
-                  <Text style={styles.indexText}>#{index + 1}</Text>
+                  <Text style={[styles.categoryText, { color: p.accent }]}>{item.category}</Text>
                 </View>
-                <Text style={styles.cardTitle}>{item.title}</Text>
+                <Text style={[styles.cardTitle, { color: p.text }]}>{item.title}</Text>
               </View>
 
-              <ChevronRight size={18} color={colors.text.secondary} />
+              <ChevronRight size={18} color={p.muted} />
             </View>
 
-            <Text style={styles.cardDescription} numberOfLines={2}>
+            <Text style={[styles.cardDescription, { color: p.muted }]} numberOfLines={2}>
               {item.description}
             </Text>
 
             {/* Strict Label Badge */}
             <View style={styles.badgeRow}>
-              <View style={[styles.statusBadge, item.statusLabel === 'Active' && styles.activeStatusBadge]}>
-                <View style={[styles.statusDot, item.statusLabel === 'Active' && styles.activeStatusDot]} />
-                <Text style={[styles.statusBadgeText, item.statusLabel === 'Active' && styles.activeStatusText]}>{item.statusLabel}</Text>
+              <View style={[styles.statusBadge, { backgroundColor: p.raised, borderColor: p.border }]}>
+                <View style={[styles.statusDot, { backgroundColor: p.accent }]} />
+                <Text style={[styles.statusBadgeText, { color: p.accent }]}>{session?.active ? 'Monitoring' : 'Available during navigation'}</Text>
               </View>
             </View>
           </TouchableOpacity>
         ))}
+        <Text style={[styles.sectionTitle, { color: p.muted }]}>PLANNED · NOT AVAILABLE YET</Text>
+        {planned.map(item => <TouchableOpacity key={item.id} style={[styles.plannedRow, { backgroundColor: p.surface, borderColor: p.border }]} onPress={() => setSelectedFeature(item)} accessibilityRole="button"><View style={{ flex: 1 }}><Text style={[styles.cardTitle, { color: p.text }]}>{item.title}</Text><Text style={[styles.noticeText, { color: p.muted }]}>{item.category} · {item.statusLabel}</Text></View><ChevronRight color={p.muted} size={18}/></TouchableOpacity>)}
 
         <View style={styles.footerSpacing} />
       </ScrollView>
@@ -146,36 +155,36 @@ export const SafetyFeaturesScreen: React.FC = () => {
           onRequestClose={() => setSelectedFeature(null)}
         >
           <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
+            <View style={[styles.modalCard, { backgroundColor: p.surface }]}>
               <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderTitleRow}>
-                  <View style={styles.modalIconWrapper}>
-                    {renderIcon(selectedFeature.iconName, 24, colors.primary)}
+                  <View style={[styles.modalIconWrapper, { backgroundColor: p.raised }]}>
+                    {renderIcon(selectedFeature.iconName, 24, p.accent)}
                   </View>
                   <View style={styles.modalTitleTextWrapper}>
-                    <Text style={styles.modalCategory}>{selectedFeature.category}</Text>
-                    <Text style={styles.modalTitle}>{selectedFeature.title}</Text>
+                    <Text style={[styles.modalCategory, { color: p.accent }]}>{selectedFeature.category}</Text>
+                    <Text style={[styles.modalTitle, { color: p.text }]}>{selectedFeature.title}</Text>
                   </View>
                 </View>
                 <TouchableOpacity
                   onPress={() => setSelectedFeature(null)}
                   style={styles.closeBtn}
                 >
-                  <X size={20} color={colors.text.secondary} />
+                  <X size={20} color={p.muted} />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.modalBody}>
-                <View style={[styles.modalStatusBadge, selectedFeature.statusLabel === 'Active' && styles.activeStatusBadge]}>
+                <View style={[styles.modalStatusBadge, selectedFeature.statusLabel === 'Active' && styles.activeStatusBadge, { backgroundColor: p.raised, borderColor: p.border }]}>
                   <View style={[styles.modalStatusDot, selectedFeature.statusLabel === 'Active' && styles.activeStatusDot]} />
-                  <Text style={[styles.modalStatusText, selectedFeature.statusLabel === 'Active' && styles.activeStatusText]}>{selectedFeature.statusLabel}</Text>
+                  <Text style={[styles.modalStatusText, { color: selectedFeature.statusLabel === 'Active' ? p.accent : p.warning }]}>{selectedFeature.statusLabel}</Text>
                 </View>
 
-                <Text style={styles.modalDescription}>{selectedFeature.description}</Text>
+                <Text style={[styles.modalDescription, { color: p.text }]}>{selectedFeature.description}</Text>
 
-                <View style={styles.modalInfoBox}>
-                  <Info size={16} color="#0f172a" style={{ marginTop: 2 }} />
-                  <Text style={styles.modalInfoText}>
+                <View style={[styles.modalInfoBox, { backgroundColor: p.raised, borderColor: p.border }]}>
+                  <Info size={16} color={p.accent} style={{ marginTop: 2 }} />
+                  <Text style={[styles.modalInfoText, { color: p.text }]}>
                     {selectedFeature.statusLabel === 'Active'
                       ? 'This capability runs during active navigation in a custom development or production build. BLE remains a best-effort nearby relay, not guaranteed rescue communication.'
                       : 'This feature is scheduled for a future release. No mock alerts or simulations are executed.'}
@@ -184,24 +193,26 @@ export const SafetyFeaturesScreen: React.FC = () => {
               </View>
 
               <TouchableOpacity
-                style={styles.modalDismissBtn}
+                style={[styles.modalDismissBtn, { backgroundColor: p.accent }]}
                 onPress={() => setSelectedFeature(null)}
                 activeOpacity={0.8}
               >
-                <Text style={styles.modalDismissText}>Understood</Text>
+                <Text style={[styles.modalDismissText, { color: p.onAccent }]}>Understood</Text>
               </TouchableOpacity>
             </View>
           </View>
         </Modal>
       )}
-    </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  sectionTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, marginTop: 12, marginBottom: 2 },
+  plannedRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   screenContainer: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#F7F7F7',
   },
   header: {
     paddingHorizontal: 16,
@@ -230,14 +241,14 @@ const styles = StyleSheet.create({
   },
   noticeCard: {
     flexDirection: 'row',
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#F4F4F4',
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 4,
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#D8D8D8',
     gap: 10,
   },
   noticeIcon: {
@@ -272,7 +283,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -288,9 +299,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#F4F4F4',
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#D8D8D8',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -306,14 +317,14 @@ const styles = StyleSheet.create({
   categoryText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#0284c7',
+    color: '#444444',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   indexText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#94a3b8',
+    color: '#9A9A9A',
   },
   cardTitle: {
     fontSize: 15,
@@ -334,28 +345,28 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fef3c7',
+    backgroundColor: '#E5E5E5',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#fde68a',
+    borderColor: '#CFCFCF',
     gap: 6,
   },
   statusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#d97706',
+    backgroundColor: '#555555',
   },
   statusBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#b45309',
+    color: '#444444',
   },
-  activeStatusBadge: { backgroundColor: '#dcfce7', borderColor: '#86efac' },
-  activeStatusDot: { backgroundColor: '#16a34a' },
-  activeStatusText: { color: '#166534' },
+  activeStatusBadge: { backgroundColor: '#EEEEEE', borderColor: '#dddddd' },
+  activeStatusDot: { backgroundColor: '#333333' },
+  activeStatusText: { color: '#222222' },
   footerSpacing: {
     height: 40,
   },
@@ -394,9 +405,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#F4F4F4',
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#D8D8D8',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -406,7 +417,7 @@ const styles = StyleSheet.create({
   modalCategory: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#0284c7',
+    color: '#444444',
     textTransform: 'uppercase',
   },
   modalTitle: {
@@ -425,24 +436,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: '#fef3c7',
+    backgroundColor: '#E5E5E5',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#fde68a',
+    borderColor: '#CFCFCF',
     gap: 6,
   },
   modalStatusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#d97706',
+    backgroundColor: '#555555',
   },
   modalStatusText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#b45309',
+    color: '#444444',
   },
   modalDescription: {
     fontSize: 13,
@@ -451,7 +462,7 @@ const styles = StyleSheet.create({
   },
   modalInfoBox: {
     flexDirection: 'row',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     padding: 10,
     borderRadius: 8,
     gap: 8,

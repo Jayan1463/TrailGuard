@@ -234,6 +234,25 @@ describe('TRAILGUARD Module 1: Comprehensive Test Suite', () => {
 
   // 7. Route Persistence Storage
   describe('Saved Routes Persistence Service', () => {
+    it('saves a calculated mobile route with its mode and navigation steps', async () => {
+      const source = { latitude: 11.01, longitude: 76.96 };
+      const destination = { latitude: 11.02, longitude: 76.98 };
+      const saved = await savedRoutesStorage.saveRealRoute({
+        success: true, status: 'success', message: 'Ready',
+        totalDistanceMeters: 2800, totalDistanceKm: 2.8, estimatedDurationMinutes: 34,
+        mode: 'trekking', routeCoordinates: [[11.01, 76.96], [11.02, 76.98]],
+        steps: [{ index: 0, distanceMeters: 2800, durationSeconds: 2040, instruction: 'Continue', name: 'Trail', maneuverType: 'continue', location: source }],
+        summary: 'Trail route', sourcePoint: source, destinationPoint: destination,
+        sourceName: 'Origin', destinationName: 'Summit', routeSource: 'offTrail',
+      });
+      const [restored] = await savedRoutesStorage.getAll();
+      expect(restored.id).toBe(saved.id);
+      expect(restored.mode).toBe('trekking');
+      expect(restored.algorithm).toBe('Off-trail');
+      expect(restored.navigationSteps?.[0].instruction).toBe('Continue');
+      expect(exportToGPX(restored)).toContain('<trkpt lat="');
+    });
+
     it('persists, retrieves, and deletes routes via AsyncStorage', async () => {
       const graph = new TrailGraph(sampleTrailData);
       const route = findShortestPathAStar(graph, 'N-01', 'N-04');

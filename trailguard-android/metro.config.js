@@ -10,3 +10,47 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return context.resolveRequest(context, moduleName, platform);
 };
 module.exports = config;
+
+// @ceraph/npm-install-staging-blocklist
+{
+// Explicit manual integration: preserve the existing export's lifecycle.
+const ceraphOriginalExport = module.exports;
+const ceraphApplyConfig = (config) => {
+  if (!config || typeof config !== "object" || Array.isArray(config)) {
+    throw new TypeError("Ceraph Metro integration requires a configuration object.");
+  }
+  let ceraphResolved = config;
+const ceraphMetroConfig = ceraphResolved;
+const ceraphInstallStaging =
+  /(?:^|[\\/])node_modules[\\/]@ceraph[\\/]\.react-native-mcp-[^\\/]+(?:[\\/]|$)/;
+const ceraphRuntimeErrors = /(?:^|[\\/])\.rn-errors\.json$/;
+const ceraphRecordedRuns = /(?:^|[\\/])\.ceraph[\\/]recorded-runs(?:[\\/]|$)/;
+const ceraphExistingResolver = ceraphMetroConfig.resolver || {};
+const ceraphExistingBlockList = ceraphExistingResolver.blockList;
+ceraphResolved = {
+  ...ceraphMetroConfig,
+  resolver: {
+    ...ceraphExistingResolver,
+    blockList: [
+  ...(Array.isArray(ceraphExistingBlockList)
+    ? ceraphExistingBlockList
+    : ceraphExistingBlockList
+      ? [ceraphExistingBlockList]
+      : []),
+  ceraphInstallStaging,
+  ceraphRuntimeErrors,
+  ceraphRecordedRuns,
+    ],
+  },
+};
+  return ceraphResolved;
+};
+const ceraphResolveConfig = (config) =>
+  config && typeof config.then === "function"
+    ? Promise.resolve(config).then(ceraphApplyConfig)
+    : ceraphApplyConfig(config);
+module.exports = typeof ceraphOriginalExport === "function"
+  ? function (...args) { return ceraphResolveConfig(Reflect.apply(ceraphOriginalExport, this, args)); }
+  : ceraphResolveConfig(ceraphOriginalExport);
+}
+// @ceraph/end-npm-install-staging-blocklist

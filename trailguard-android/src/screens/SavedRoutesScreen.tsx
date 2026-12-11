@@ -9,6 +9,7 @@ import {
   Share,
   Modal,
   ScrollView,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -21,11 +22,13 @@ import {
   FileCode,
   FileText,
   Calendar,
+  Search,
 } from 'lucide-react-native';
 import { savedRoutesStorage } from '../services/storage/savedRoutesStorage';
 import { exportToGeoJSON, exportToGPX } from '../services/export/routeExport';
 import { SavedRoute } from '../types/trail';
 import { colors } from '../theme/colors';
+import { useExpeditionTheme } from '../theme/ExpeditionTheme';
 
 interface SavedRoutesScreenProps {
   onLoadRouteInPlanner?: (route: SavedRoute) => void;
@@ -34,7 +37,10 @@ interface SavedRoutesScreenProps {
 export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
   onLoadRouteInPlanner,
 }) => {
+  const { palette: p } = useExpeditionTheme();
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
+  const [query, setQuery] = useState('');
+  const [sortNewest, setSortNewest] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [exportModalContent, setExportModalContent] = useState<{
     type: 'GeoJSON' | 'GPX';
@@ -111,64 +117,66 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
       return dateString;
     }
   };
+  const visibleRoutes = routes.filter(route => `${route.name} ${route.startNodeName} ${route.destinationNodeName} ${route.mode ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => sortNewest ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt));
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.header}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: p.background }]} edges={['top']}>
+      <View style={[styles.header, { backgroundColor: p.background, borderBottomColor: p.border }]}>
         <View>
-          <Text style={styles.headerTitle}>Offline Saved Routes</Text>
-          <Text style={styles.headerSubtitle}>
-            {routes.length} route{routes.length === 1 ? '' : 's'} stored on this device
+          <Text style={[styles.headerTitle, { color: p.text, fontSize: 24 }]}>Your routes</Text>
+          <Text style={[styles.headerSubtitle, { color: p.muted, fontSize: 13 }]}>
+            {routes.length} route{routes.length === 1 ? '' : 's'} stored on this device · route geometry available offline
           </Text>
         </View>
       </View>
+      {routes.length > 0 && <View style={styles.tools}><View style={[styles.searchBox, { backgroundColor: p.surface, borderColor: p.border }]}><Search color={p.muted} size={18}/><TextInput testID="route-search" value={query} onChangeText={setQuery} placeholder="Search routes" placeholderTextColor={p.muted} style={[styles.searchInput, { color: p.text }]} /></View><TouchableOpacity accessibilityRole="button" onPress={() => setSortNewest(value => !value)} style={[styles.sortButton, { borderColor: p.border }]}><Text style={{ color: p.accent, fontWeight: '700', fontSize: 12 }}>{sortNewest ? 'Newest' : 'Oldest'}</Text></TouchableOpacity></View>}
 
-      {routes.length === 0 ? (
+      {visibleRoutes.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconCircle}>
-            <Bookmark size={36} color={colors.text.muted} />
+          <View style={[styles.emptyIconCircle, { backgroundColor: p.raised }]}>
+            <Bookmark size={36} color={p.accent} />
           </View>
-          <Text style={styles.emptyTitle}>No Saved Routes Yet</Text>
-          <Text style={styles.emptySubtitle}>
-            Plan a trekking route on the map, then tap “Save Route” to keep it accessible offline anytime during your trek.
+          <Text style={[styles.emptyTitle, { color: p.text }]}>{routes.length === 0 ? 'No saved routes yet' : 'No matching routes'}</Text>
+          <Text style={[styles.emptySubtitle, { color: p.muted }]}>
+            {routes.length === 0 ? 'Plan a route, then choose Save Route to keep its geometry on this device.' : 'Try another name or destination.'}
           </Text>
         </View>
       ) : (
         <FlatList
-          data={routes}
+          data={visibleRoutes}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => (
-            <View style={styles.routeCard}>
+            <View style={[styles.routeCard, { backgroundColor: p.surface, borderColor: p.border }]}>
               <View style={styles.cardHeader}>
                 <View style={styles.cardTitleWrap}>
-                  <Text style={styles.cardTitle}>{item.name}</Text>
-                  <Text style={styles.cardNodes}>
+                  <Text style={[styles.cardTitle, { color: p.text }]}>{item.name}</Text>
+                  <Text style={[styles.cardNodes, { color: p.muted }]}>
                     {item.startNodeName} → {item.destinationNodeName}
                   </Text>
                 </View>
-                <View style={styles.algoPill}>
-                  <Text style={styles.algoPillText}>{item.algorithm}</Text>
+                <View style={[styles.algoPill, { backgroundColor: p.raised }]}>
+                  <Text style={[styles.algoPillText, { color: p.accent }]}>{item.mode ?? item.algorithm}</Text>
                 </View>
               </View>
 
               {/* Metrics */}
-              <View style={styles.metricsRow}>
+              <View style={[styles.metricsRow, { borderTopColor: p.border }]}>
                 <View style={styles.metricItem}>
-                  <TrendingUp size={14} color={colors.primary} />
-                  <Text style={styles.metricText}>
+                  <TrendingUp size={14} color={p.accent} />
+                  <Text style={[styles.metricText, { color: p.text }]}>
                     {item.totalDistanceKm.toFixed(2)} km
                   </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Clock size={14} color={colors.secondary} />
-                  <Text style={styles.metricText}>
+                  <Clock size={14} color={p.accent} />
+                  <Text style={[styles.metricText, { color: p.text }]}>
                     {item.estimatedDurationMinutes} mins
                   </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Calendar size={14} color="#64748b" />
-                  <Text style={styles.metricText}>
+                  <Calendar size={14} color={p.muted} />
+                  <Text style={[styles.metricText, { color: p.text }]}>
                     {formatDate(item.createdAt)}
                   </Text>
                 </View>
@@ -178,37 +186,37 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
               <View style={styles.cardActions}>
                 {onLoadRouteInPlanner && (
                   <TouchableOpacity
-                    style={styles.loadBtn}
+                    style={[styles.loadBtn, { backgroundColor: p.accent, minHeight: 44 }]}
                     onPress={() => onLoadRouteInPlanner(item)}
                     activeOpacity={0.8}
                   >
-                    <Navigation size={14} color="#ffffff" />
-                    <Text style={styles.loadBtnText}>View on Map</Text>
+                    <Navigation size={14} color={p.onAccent} />
+                    <Text style={[styles.loadBtnText, { color: p.onAccent }]}>View on Map</Text>
                   </TouchableOpacity>
                 )}
 
                 <TouchableOpacity
-                  style={styles.actionIconBtn}
+                  style={[styles.actionIconBtn, { backgroundColor: p.raised, borderColor: p.border, width: 44, height: 44 }]}
                   onPress={() => handleExportGeoJSON(item)}
                   accessibilityLabel="Export GeoJSON"
                 >
-                  <FileCode size={16} color={colors.text.primary} />
+                  <FileCode size={18} color={p.text} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={styles.actionIconBtn}
+                  style={[styles.actionIconBtn, { backgroundColor: p.raised, borderColor: p.border, width: 44, height: 44 }]}
                   onPress={() => handleExportGPX(item)}
                   accessibilityLabel="Export GPX"
                 >
-                  <FileText size={16} color={colors.text.primary} />
+                  <FileText size={18} color={p.text} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.actionIconBtn, styles.deleteIconBtn]}
+                  style={[styles.actionIconBtn, styles.deleteIconBtn, { width: 44, height: 44 }]}
                   onPress={() => handleDelete(item)}
                   accessibilityLabel="Delete route"
                 >
-                  <Trash2 size={16} color="#dc2626" />
+                  <Trash2 size={16} color="#444444" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -224,13 +232,13 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
         onRequestClose={() => setExportModalContent(null)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.exportModal}>
+            <View style={[styles.exportModal, { backgroundColor: p.surface }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
+              <Text style={[styles.modalTitle, { color: p.text }]}>
                 {exportModalContent?.type} Route Export
               </Text>
               <TouchableOpacity onPress={() => setExportModalContent(null)}>
-                <Text style={styles.modalCloseText}>Done</Text>
+                <Text style={[styles.modalCloseText, { color: p.accent }]}>Done</Text>
               </TouchableOpacity>
             </View>
 
@@ -258,6 +266,10 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 12 },
+  searchBox: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
+  searchInput: { flex: 1, paddingVertical: 8, fontSize: 14 },
+  sortButton: { minHeight: 44, minWidth: 72, borderWidth: 1, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   safeArea: {
     flex: 1,
     backgroundColor: '#ffffff',
@@ -315,7 +327,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   algoPill: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -323,7 +335,7 @@ const styles = StyleSheet.create({
   algoPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#475569',
+    color: '#5A5A5A',
   },
   metricsRow: {
     flexDirection: 'row',
@@ -375,8 +387,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   deleteIconBtn: {
-    backgroundColor: '#fef2f2',
-    borderColor: '#fecaca',
+    backgroundColor: '#F5F5F5',
+    borderColor: '#D5D5D5',
   },
   emptyContainer: {
     flex: 1,
@@ -434,7 +446,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   exportScroll: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#171717',
     borderRadius: 8,
     padding: 12,
     maxHeight: 350,
@@ -442,7 +454,7 @@ const styles = StyleSheet.create({
   codeText: {
     fontFamily: 'monospace',
     fontSize: 11,
-    color: '#94a3b8',
+    color: '#9A9A9A',
     lineHeight: 16,
   },
   modalActions: {

@@ -1,198 +1,56 @@
-/**
- * TRAILGUARD Android: Main Application Entry Point
- *
- * Implements bottom navigation between:
- * 1. Route Planner (Interactive map, worldwide selection, real OSRM routing, live Google Maps-like navigation)
- * 2. Saved Routes (Offline route bookmarks, GPX/GeoJSON exports)
- * 3. More Safety Features (10 upcoming safety roadmap features with label "Will be implemented later")
- */
-
 import React, { useEffect, useState } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  TouchableOpacity,
-  StatusBar,
-} from 'react-native';
+import { BackHandler, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Map, Bookmark, Shield } from 'lucide-react-native';
+import { Bookmark, Compass, Map, Shield, UserRound } from 'lucide-react-native';
 import MapScreen from './src/screens/MapScreen';
 import SavedRoutesScreen from './src/screens/SavedRoutesScreen';
 import SafetyFeaturesScreen from './src/screens/SafetyFeaturesScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
 import { RealRouteResult, SavedRoute } from './src/types/trail';
-import { colors } from './src/theme/colors';
+import { ExpeditionThemeProvider, useExpeditionTheme } from './src/theme/ExpeditionTheme';
 import { initializeNotificationResponseHandling } from './src/services/safety/notificationService';
 import { initializeTripSafetyServices } from './src/services/safety/tripSafetyMonitor';
+import { installCeraph } from '@ceraph/react-native-mcp/shim';
 
-type Tab = 'planner' | 'saved' | 'safety';
+type Tab = 'explore' | 'plan' | 'routes' | 'safety' | 'profile';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<Tab>('planner');
+function TrailGuardApp() {
+  const { palette: p, isDark } = useExpeditionTheme();
+  const [activeTab, setActiveTab] = useState<Tab>('explore');
   const [loadedRoute, setLoadedRoute] = useState<RealRouteResult | null>(null);
+  const [terrainRequest, setTerrainRequest] = useState(0);
+  useEffect(() => { installCeraph({ readTestidConfig: () => { if (__DEV__) { try { const _r = require('./.ceraph/testid-config.json'); if (_r && typeof _r === 'object') return _r; } catch {} } return null; }, applyHookRegistry: () => { if (__DEV__) { try { const _r = require('./.ceraph/hooks/_registry'); if (_r && typeof _r === 'object' && 'applyHookRegistry' in _r) { const _f = _r.applyHookRegistry; if (typeof _f === 'function') _f(); } } catch {} } }, applyCeraphMediaRegistries: () => { if (__DEV__) { try { const _r = require('./.ceraph/_media-registries'); if (_r && typeof _r === 'object' && 'applyCeraphMediaRegistries' in _r) { const _f = _r.applyCeraphMediaRegistries; if (typeof _f === 'function') _f(); } } catch {} } } }); }, []);
+  useEffect(() => { const a = initializeNotificationResponseHandling(); const b = initializeTripSafetyServices(); return () => { a(); b(); }; }, []);
+  useEffect(() => { const listener = BackHandler.addEventListener('hardwareBackPress', () => { if (activeTab === 'explore') return false; setActiveTab('explore'); return true; }); return () => listener.remove(); }, [activeTab]);
 
-  useEffect(() => {
-    const removeNotifications = initializeNotificationResponseHandling();
-    const removeSafetyServices = initializeTripSafetyServices();
-    return () => {
-      removeNotifications();
-      removeSafetyServices();
-    };
-  }, []);
-
-  const handleLoadRouteInPlanner = (savedRoute: SavedRoute) => {
-    // Reconstruct RealRouteResult for planner visualization
-    const sourceCoord = savedRoute.sourceCoordinates || {
-      latitude: savedRoute.routeCoordinates[0]?.[0] || 0,
-      longitude: savedRoute.routeCoordinates[0]?.[1] || 0,
-    };
-    const destCoord = savedRoute.destinationCoordinates || {
-      latitude: savedRoute.routeCoordinates[savedRoute.routeCoordinates.length - 1]?.[0] || 0,
-      longitude: savedRoute.routeCoordinates[savedRoute.routeCoordinates.length - 1]?.[1] || 0,
-    };
-
-    const reconstitutedRoute: RealRouteResult = {
-      success: true,
-      status: 'success',
-      message: `Loaded saved route: ${savedRoute.name}`,
-      totalDistanceMeters: savedRoute.totalDistanceMeters,
-      totalDistanceKm: savedRoute.totalDistanceKm,
-      estimatedDurationMinutes: savedRoute.estimatedDurationMinutes,
-      mode: 'driving',
-      routeCoordinates: savedRoute.routeCoordinates,
-      steps: [],
-      summary: savedRoute.name,
-      sourcePoint: sourceCoord,
-      destinationPoint: destCoord,
-      sourceName: savedRoute.startNodeName || 'Saved Origin',
-      destinationName: savedRoute.destinationNodeName || 'Saved Destination',
-    };
-
-    setLoadedRoute(reconstitutedRoute);
-    setActiveTab('planner');
+  const openSavedRoute = (saved: SavedRoute) => {
+    const first = saved.routeCoordinates[0], last = saved.routeCoordinates[saved.routeCoordinates.length - 1];
+    const sourcePoint = saved.sourceCoordinates ?? { latitude: first?.[0] ?? 0, longitude: first?.[1] ?? 0 };
+    const destinationPoint = saved.destinationCoordinates ?? { latitude: last?.[0] ?? 0, longitude: last?.[1] ?? 0 };
+    setLoadedRoute({ success: true, status: 'success', message: `Loaded saved route: ${saved.name}`, totalDistanceMeters: saved.totalDistanceMeters, totalDistanceKm: saved.totalDistanceKm, estimatedDurationMinutes: saved.estimatedDurationMinutes, mode: saved.mode ?? 'trekking', routeCoordinates: saved.routeCoordinates, steps: saved.navigationSteps ?? [], summary: saved.name, sourcePoint, destinationPoint, sourceName: saved.startNodeName || 'Saved origin', destinationName: saved.destinationNodeName || 'Saved destination' });
+    setActiveTab('plan');
   };
-
-  return (
-    <SafeAreaProvider>
-      <View style={styles.appRoot}>
-        <StatusBar barStyle="dark-content" />
-
-        {/* Tab Viewport */}
-        <View style={styles.content}>
-          {activeTab === 'planner' && (
-            <MapScreen initialRoute={loadedRoute} />
-          )}
-          {activeTab === 'saved' && (
-            <SavedRoutesScreen onLoadRouteInPlanner={handleLoadRouteInPlanner} />
-          )}
-          {activeTab === 'safety' && <SafetyFeaturesScreen />}
-        </View>
-
-        {/* Bottom Tab Navigation Bar */}
-        <SafeAreaView style={styles.bottomNavContainer} edges={['bottom']}>
-          <View style={styles.bottomNav}>
-            <TouchableOpacity
-              style={[styles.navTab, activeTab === 'planner' && styles.navTabActive]}
-              onPress={() => setActiveTab('planner')}
-              activeOpacity={0.8}
-            >
-              <Map
-                size={20}
-                color={activeTab === 'planner' ? colors.primary : colors.text.secondary}
-              />
-              <Text
-                style={[
-                  styles.navText,
-                  activeTab === 'planner' && styles.navTextActive,
-                ]}
-              >
-                Route Planner
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.navTab, activeTab === 'saved' && styles.navTabActive]}
-              onPress={() => setActiveTab('saved')}
-              activeOpacity={0.8}
-            >
-              <Bookmark
-                size={20}
-                color={activeTab === 'saved' ? colors.primary : colors.text.secondary}
-              />
-              <Text
-                style={[
-                  styles.navText,
-                  activeTab === 'saved' && styles.navTextActive,
-                ]}
-              >
-                Saved Routes
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.navTab, activeTab === 'safety' && styles.navTabActive]}
-              onPress={() => setActiveTab('safety')}
-              activeOpacity={0.8}
-            >
-              <Shield
-                size={20}
-                color={activeTab === 'safety' ? colors.primary : colors.text.secondary}
-              />
-              <Text
-                style={[
-                  styles.navText,
-                  activeTab === 'safety' && styles.navTextActive,
-                ]}
-              >
-                Safety Features
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
+  const tabs = [
+    { key: 'explore' as const, label: 'Explore', Icon: Compass },
+    { key: 'plan' as const, label: 'Plan', Icon: Map },
+    { key: 'routes' as const, label: 'Routes', Icon: Bookmark },
+    { key: 'safety' as const, label: 'Safety', Icon: Shield },
+    { key: 'profile' as const, label: 'Profile', Icon: UserRound },
+  ];
+  return <View style={[styles.root, { backgroundColor: p.background }]}>
+    <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+    <View style={styles.content}>
+      <View style={[styles.screen, { display: activeTab === 'explore' || activeTab === 'plan' ? 'flex' : 'none' }]}>
+        <MapScreen initialRoute={loadedRoute} screenMode={activeTab === 'explore' ? 'explore' : 'plan'} terrainRequest={terrainRequest} onOpenPlan={() => setActiveTab('plan')} />
       </View>
-    </SafeAreaProvider>
-  );
+      {activeTab === 'routes' && <SavedRoutesScreen onLoadRouteInPlanner={openSavedRoute} />}
+      {activeTab === 'safety' && <SafetyFeaturesScreen />}
+      {activeTab === 'profile' && <ProfileScreen onOpenTerrain={() => { setTerrainRequest(value => value + 1); setActiveTab('plan'); }} />}
+    </View>
+    <SafeAreaView edges={['bottom']} style={[styles.navWrap, { backgroundColor: p.surface, borderTopColor: p.border }]}>
+      <View style={styles.nav}>{tabs.map(({ key, label, Icon }) => { const selected = activeTab === key; return <TouchableOpacity key={key} testID={`tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={label} onPress={() => setActiveTab(key)} style={styles.tab} activeOpacity={0.75}><Icon size={21} strokeWidth={selected ? 2.4 : 2} color={selected ? p.accent : p.muted}/><Text style={[styles.label, { color: selected ? p.accent : p.muted, fontWeight: selected ? '800' : '600' }]} numberOfLines={1}>{label}</Text></TouchableOpacity>; })}</View>
+    </SafeAreaView>
+  </View>;
 }
-
-const styles = StyleSheet.create({
-  appRoot: {
-    flex: 1,
-    backgroundColor: '#f8fafc',
-  },
-  content: {
-    flex: 1,
-  },
-  bottomNavContainer: {
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 8,
-  },
-  bottomNav: {
-    flexDirection: 'row',
-    height: 50,
-  },
-  navTab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  navTabActive: {
-    borderTopWidth: 2,
-    borderTopColor: colors.primary,
-  },
-  navText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  navTextActive: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-});
+export default function App() { return <SafeAreaProvider><ExpeditionThemeProvider><TrailGuardApp /></ExpeditionThemeProvider></SafeAreaProvider>; }
+const styles = StyleSheet.create({ root: { flex: 1 }, content: { flex: 1 }, screen: { flex: 1 }, navWrap: { borderTopWidth: 1 }, nav: { height: 58, flexDirection: 'row', alignItems: 'center' }, tab: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3 }, label: { fontSize: 10 } });

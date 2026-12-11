@@ -118,7 +118,7 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
       {/* User Elevation Banner if inside study area */}
       {userElevation && userElevation.isInsideCoverage && userElevation.elevationMeters !== null && (
         <View style={styles.userElevBanner}>
-          <Compass size={14} color="#15803d" />
+          <Compass size={14} color="#111111" />
           <Text style={styles.userElevText}>
             Current GPS Altitude: <Text style={styles.bold}>{userElevation.elevationMeters} m</Text>
             {userElevation.landmarkName ? ` (near ${userElevation.landmarkName})` : ''}
@@ -134,8 +134,8 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
             <Svg width="100%" height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
               <Defs>
                 <LinearGradient id="elevGrad" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0%" stopColor="#15803d" stopOpacity="0.45" />
-                  <Stop offset="100%" stopColor="#15803d" stopOpacity="0.05" />
+                  <Stop offset="0%" stopColor="#111111" stopOpacity="0.45" />
+                  <Stop offset="100%" stopColor="#111111" stopOpacity="0.05" />
                 </LinearGradient>
               </Defs>
 
@@ -146,7 +146,7 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
               {svgPath ? (
                 <Path
                   d={svgPath}
-                  stroke="#15803d"
+                  stroke="#111111"
                   strokeWidth="2.5"
                   fill="none"
                   strokeLinecap="round"
@@ -155,10 +155,10 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
               ) : null}
 
               {/* Min and Max Altitude Text Markers */}
-              <SvgText x="14" y="16" fill="#15803d" fontSize="10" fontWeight="bold">
+              <SvgText x="14" y="16" fill="#111111" fontSize="10" fontWeight="bold">
                 Max: {maxE}m
               </SvgText>
-              <SvgText x="14" y={chartHeight - 8} fill="#64748b" fontSize="10" fontWeight="bold">
+              <SvgText x="14" y={chartHeight - 8} fill="#6B6B6B" fontSize="10" fontWeight="bold">
                 Min: {minE}m
               </SvgText>
             </Svg>
@@ -168,7 +168,7 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
           <View style={styles.metricsGrid}>
             <View style={styles.metricCell}>
               <View style={styles.metricLabelRow}>
-                <TrendingUp size={12} color="#15803d" />
+                <TrendingUp size={12} color="#111111" />
                 <Text style={styles.metricLabel}>Gain (+)</Text>
               </View>
               <Text style={styles.metricVal}>+{terrainSummary.elevationGainMeters} m</Text>
@@ -176,7 +176,7 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
 
             <View style={styles.metricCell}>
               <View style={styles.metricLabelRow}>
-                <TrendingDown size={12} color="#dc2626" />
+                <TrendingDown size={12} color="#444444" />
                 <Text style={styles.metricLabel}>Loss (-)</Text>
               </View>
               <Text style={styles.metricVal}>-{terrainSummary.elevationLossMeters} m</Text>
@@ -184,7 +184,7 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
 
             <View style={styles.metricCell}>
               <View style={styles.metricLabelRow}>
-                <Activity size={12} color="#0284c7" />
+                <Activity size={12} color="#444444" />
                 <Text style={styles.metricLabel}>Avg Slope</Text>
               </View>
               <Text style={styles.metricVal}>{terrainSummary.averageSlopePercent}%</Text>
@@ -192,7 +192,7 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
 
             <View style={styles.metricCell}>
               <View style={styles.metricLabelRow}>
-                <Mountain size={12} color="#854d0e" />
+                <Mountain size={12} color="#555555" />
                 <Text style={styles.metricLabel}>Peak Grade</Text>
               </View>
               <Text style={styles.metricVal}>{terrainSummary.maxSlopePercent}%</Text>
@@ -203,7 +203,7 @@ export const TerrainProfileCard: React.FC<TerrainProfileCardProps> = ({
         /* CASE B: Outside coverage boundary */
         <View style={styles.boundaryNoticeCard}>
           <View style={styles.boundaryHeader}>
-            <AlertCircle size={16} color="#0284c7" />
+            <AlertCircle size={16} color="#444444" />
             <Text style={styles.boundaryTitle}>DEM Study Area Boundary Notice</Text>
           </View>
           <Text style={styles.boundaryDesc}>
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
     padding: 12,
     marginTop: 8,
     shadowColor: '#000',
@@ -303,26 +303,26 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#171717',
   },
   demBadge: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#F4F4F4',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#D8D8D8',
   },
   demBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#15803d',
+    color: '#111111',
     letterSpacing: 0.3,
   },
   userElevBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#F7F7F7',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -331,16 +331,16 @@ const styles = StyleSheet.create({
   },
   userElevText: {
     fontSize: 11,
-    color: '#334155',
+    color: '#404040',
   },
   contentWrap: {
     gap: 8,
   },
   chartWrapper: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#F7F7F7',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: '#F0F0F0',
     overflow: 'hidden',
     paddingTop: 4,
   },
@@ -351,11 +351,11 @@ const styles = StyleSheet.create({
   },
   metricCell: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#F7F7F7',
     padding: 8,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: '#F0F0F0',
     alignItems: 'center',
   },
   metricLabelRow: {
@@ -367,18 +367,18 @@ const styles = StyleSheet.create({
   metricLabel: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748b',
+    color: '#6B6B6B',
   },
   metricVal: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#171717',
   },
   boundaryNoticeCard: {
-    backgroundColor: '#f0f9ff',
+    backgroundColor: '#f4f4f4',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#bae6fd',
+    borderColor: '#dddddd',
     padding: 10,
     gap: 6,
   },
@@ -390,15 +390,15 @@ const styles = StyleSheet.create({
   boundaryTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0369a1',
+    color: '#444444',
   },
   boundaryDesc: {
     fontSize: 11,
-    color: '#334155',
+    color: '#404040',
     lineHeight: 15,
   },
   presetButton: {
-    backgroundColor: '#0284c7',
+    backgroundColor: '#444444',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -420,7 +420,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     marginTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: '#F0F0F0',
   },
   benchmarkToggleText: {
     fontSize: 11,
@@ -432,27 +432,27 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   landmarkChip: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F0F0F0',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 5,
     marginRight: 6,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
   },
   landmarkName: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#171717',
   },
   landmarkElev: {
     fontSize: 10,
-    color: '#64748b',
+    color: '#6B6B6B',
     marginTop: 1,
   },
   bold: {
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#171717',
   },
 });
 

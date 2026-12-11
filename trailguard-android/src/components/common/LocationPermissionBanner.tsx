@@ -19,7 +19,7 @@ export const LocationPermissionBanner: React.FC<LocationPermissionBannerProps> =
   return (
     <View style={styles.bannerContainer}>
       <View style={styles.iconContainer}>
-        <MapPinOff size={18} color="#b45309" />
+        <MapPinOff size={18} color="#444444" />
       </View>
       <View style={styles.textContainer}>
         <Text style={styles.bannerTitle}>Location Access Optional</Text>
@@ -51,9 +51,9 @@ export const LocationPermissionBanner: React.FC<LocationPermissionBannerProps> =
 
 const styles = StyleSheet.create({
   bannerContainer: {
-    backgroundColor: '#fffbeb',
+    backgroundColor: '#F6F6F6',
     borderBottomWidth: 1,
-    borderBottomColor: '#fef3c7',
+    borderBottomColor: '#E5E5E5',
     paddingHorizontal: 12,
     paddingVertical: 5,
     flexDirection: 'row',
@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     padding: 6,
     borderRadius: 20,
-    backgroundColor: '#fef3c7',
+    backgroundColor: '#E5E5E5',
   },
   textContainer: {
     flex: 1,
@@ -71,11 +71,11 @@ const styles = StyleSheet.create({
   bannerTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#92400e',
+    color: '#333333',
   },
   bannerDescription: {
     fontSize: 11,
-    color: '#b45309',
+    color: '#444444',
     marginTop: 1,
   },
   actionRow: {
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionButton: {
-    backgroundColor: '#d97706',
+    backgroundColor: '#555555',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6,
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   dismissButtonText: {
-    color: '#92400e',
+    color: '#333333',
     fontSize: 11,
     fontWeight: '600',
   },

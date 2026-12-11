@@ -31,6 +31,7 @@ import {
 import { LatLngPoint, TerrainTransportationMode } from '../../types/trail';
 import { colors } from '../../theme/colors';
 import { TransportModeSelector } from './TransportModeSelector';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 
 interface SourceDestinationSelectorProps {
   pinA: LatLngPoint | null;
@@ -73,6 +74,7 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
   isCollapsed: externalCollapsed,
   onToggleCollapse,
 }) => {
+  const { palette: p } = useExpeditionTheme();
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const isCollapsed =
     externalCollapsed !== undefined ? externalCollapsed : internalCollapsed;
@@ -85,24 +87,24 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
   if (isCollapsed) {
     return (
       <TouchableOpacity
-        style={styles.collapsedCard}
+        style={[styles.collapsedCard, { backgroundColor: p.surface, borderColor: p.border }]}
         onPress={toggleCollapse}
         activeOpacity={0.85}
         accessibilityLabel="Expand route planner card"
       >
         <View style={styles.collapsedLeft}>
           <View style={styles.collapsedPinRow}>
-            <View style={[styles.miniDot, { backgroundColor: '#15803d' }]} />
-            <Text style={styles.collapsedName} numberOfLines={1}>
+            <View style={[styles.miniDot, { backgroundColor: p.accent }]} />
+            <Text style={[styles.collapsedName, { color: p.text }]} numberOfLines={1}>
               {pinA ? pinAName : 'Origin'}
             </Text>
-            <Text style={styles.collapsedArrow}>→</Text>
-            <View style={[styles.miniDot, { backgroundColor: '#dc2626' }]} />
-            <Text style={styles.collapsedName} numberOfLines={1}>
+            <Text style={[styles.collapsedArrow, { color: p.muted }]}>→</Text>
+            <View style={[styles.miniDot, { backgroundColor: p.muted }]} />
+            <Text style={[styles.collapsedName, { color: p.text }]} numberOfLines={1}>
               {pinB ? pinBName : 'Destination'}
             </Text>
           </View>
-          <Text style={styles.collapsedSub} numberOfLines={1}>
+          <Text style={[styles.collapsedSub, { color: p.muted }]} numberOfLines={1}>
             Mode: {travelMode.toUpperCase()} • Tap to edit / expand
           </Text>
         </View>
@@ -110,13 +112,13 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
         <View style={styles.collapsedActions}>
           {canCalculate && (
             <TouchableOpacity
-              style={styles.collapsedCalcBtn}
+              style={[styles.collapsedCalcBtn, { backgroundColor: p.accent }]}
               onPress={onCalculateRoute}
               activeOpacity={0.8}
               accessibilityLabel="Calculate route"
             >
-              <Navigation size={12} color="#ffffff" />
-              <Text style={styles.collapsedCalcText}>Route</Text>
+              <Navigation size={12} color={p.onAccent} />
+              <Text style={[styles.collapsedCalcText, { color: p.onAccent }]}>Route</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
@@ -125,7 +127,7 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
             activeOpacity={0.7}
             accessibilityLabel="Expand route planner"
           >
-            <ChevronDown size={16} color="#64748b" />
+            <ChevronDown size={16} color="#6B6B6B" />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
@@ -134,18 +136,18 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
 
   // Render Full Compact Route Planner Card
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: p.surface, borderColor: p.border }]}>
       {/* CARD HEADER WITH COLLAPSE TOGGLE */}
       <View style={styles.cardHeader}>
-        <Text style={styles.cardHeaderTitle}>ROUTE PLANNER</Text>
+        <Text style={[styles.cardHeaderTitle, { color: p.muted }]}>ROUTE PLANNER</Text>
         <TouchableOpacity
           style={styles.collapseHeaderBtn}
           onPress={toggleCollapse}
           activeOpacity={0.7}
           accessibilityLabel="Collapse route planner to expand map"
         >
-          <Text style={styles.collapseHeaderText}>Hide</Text>
-          <ChevronUp size={14} color="#64748b" />
+          <Text style={[styles.collapseHeaderText, { color: p.muted }]}>Hide</Text>
+          <ChevronUp size={14} color="#6B6B6B" />
         </TouchableOpacity>
       </View>
 
@@ -153,21 +155,21 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
       <View style={styles.endpointsContainer}>
         {/* SOURCE / PIN A ROW */}
         <View style={styles.endpointRow}>
-          <View style={[styles.pinBadge, { backgroundColor: '#15803d' }]}>
-            <Text style={styles.pinBadgeText}>A</Text>
+          <View style={[styles.pinBadge, { backgroundColor: p.accent }]}>
+            <Text style={[styles.pinBadgeText, { color: p.onAccent }]}>A</Text>
           </View>
 
           <View style={styles.endpointInfo}>
-            <Text style={styles.endpointLabel}>START ORIGIN</Text>
+            <Text style={[styles.endpointLabel, { color: p.muted }]}>START ORIGIN</Text>
             <Text
-              style={styles.endpointName}
+              style={[styles.endpointName, { color: p.text }]}
               numberOfLines={2}
               ellipsizeMode="tail"
             >
               {pinA ? pinAName : 'Tap map or use GPS to set origin'}
             </Text>
             {pinA && (
-              <Text style={styles.coordSub} numberOfLines={1}>
+              <Text style={[styles.coordSub, { color: p.muted }]} numberOfLines={1}>
                 {pinA.latitude.toFixed(4)}, {pinA.longitude.toFixed(4)}
               </Text>
             )}
@@ -177,7 +179,7 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
             {/* Pick on map */}
             <TouchableOpacity
               style={[
-                styles.actionBtn,
+                styles.actionBtn, { backgroundColor: p.raised, borderColor: p.border },
                 activeSelectionMode === 'pinA' && styles.actionBtnActiveStart,
               ]}
               onPress={onStartPickPinA}
@@ -185,22 +187,22 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
               accessibilityLabel="Tap map to choose Start"
             >
               <MapPin
-                size={14}
-                color={activeSelectionMode === 'pinA' ? '#ffffff' : colors.primary}
+                size={18}
+                color={activeSelectionMode === 'pinA' ? '#ffffff' : p.accent}
               />
             </TouchableOpacity>
 
             {/* Set Current GPS */}
             <TouchableOpacity
-              style={styles.actionBtn}
+              style={[styles.actionBtn, { backgroundColor: p.raised, borderColor: p.border }]}
               onPress={onUseCurrentLocationForA}
               activeOpacity={0.7}
               accessibilityLabel="Use current location for Start"
             >
               {isLocatingGPS ? (
-                <ActivityIndicator size="small" color={colors.primary} />
+                <ActivityIndicator size="small" color={p.accent} />
               ) : (
-                <Locate size={14} color={colors.primary} />
+                <Locate size={18} color={p.accent} />
               )}
             </TouchableOpacity>
           </View>
@@ -215,27 +217,27 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
             activeOpacity={0.8}
             accessibilityLabel="Swap start and destination"
           >
-            <ArrowUpDown size={12} color={colors.primary} />
+            <ArrowUpDown size={12} color={p.accent} />
           </TouchableOpacity>
         </View>
 
         {/* DESTINATION / PIN B ROW */}
         <View style={styles.endpointRow}>
-          <View style={[styles.pinBadge, { backgroundColor: '#dc2626' }]}>
-            <Text style={styles.pinBadgeText}>B</Text>
+          <View style={[styles.pinBadge, { backgroundColor: p.muted }]}>
+            <Text style={[styles.pinBadgeText, { color: p.background }]}>B</Text>
           </View>
 
           <View style={styles.endpointInfo}>
-            <Text style={styles.endpointLabel}>DESTINATION</Text>
+            <Text style={[styles.endpointLabel, { color: p.muted }]}>DESTINATION</Text>
             <Text
-              style={styles.endpointName}
+              style={[styles.endpointName, { color: p.text }]}
               numberOfLines={2}
               ellipsizeMode="tail"
             >
               {pinB ? pinBName : 'Tap map or search to set destination'}
             </Text>
             {pinB && (
-              <Text style={styles.coordSub} numberOfLines={1}>
+              <Text style={[styles.coordSub, { color: p.muted }]} numberOfLines={1}>
                 {pinB.latitude.toFixed(4)}, {pinB.longitude.toFixed(4)}
               </Text>
             )}
@@ -245,7 +247,7 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
             {/* Pick on map */}
             <TouchableOpacity
               style={[
-                styles.actionBtn,
+                styles.actionBtn, { backgroundColor: p.raised, borderColor: p.border },
                 activeSelectionMode === 'pinB' && styles.actionBtnActiveDest,
               ]}
               onPress={onStartPickPinB}
@@ -253,19 +255,19 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
               accessibilityLabel="Tap map to choose Destination"
             >
               <MapPin
-                size={14}
-                color={activeSelectionMode === 'pinB' ? '#ffffff' : '#dc2626'}
+                size={18}
+                color={activeSelectionMode === 'pinB' ? p.onAccent : p.text}
               />
             </TouchableOpacity>
 
             {/* Set Current GPS */}
             <TouchableOpacity
-              style={styles.actionBtn}
+              style={[styles.actionBtn, { backgroundColor: p.raised, borderColor: p.border }]}
               onPress={onUseCurrentLocationForB}
               activeOpacity={0.7}
               accessibilityLabel="Use current location for Destination"
             >
-              <Locate size={14} color={colors.text.secondary} />
+              <Locate size={18} color={p.accent} />
             </TouchableOpacity>
           </View>
         </View>
@@ -286,26 +288,23 @@ export const SourceDestinationSelector: React.FC<SourceDestinationSelectorProps>
             onPress={onClear}
             activeOpacity={0.8}
           >
-            <RotateCcw size={13} color="#64748b" />
+            <RotateCcw size={13} color="#6B6B6B" />
             <Text style={styles.clearBtnText}>Clear</Text>
           </TouchableOpacity>
         )}
 
         <TouchableOpacity
-          style={[
-            styles.calculateBtn,
-            !canCalculate && styles.calculateBtnDisabled,
-          ]}
+          style={[styles.calculateBtn, { backgroundColor: p.accent }, !canCalculate && styles.calculateBtnDisabled]}
           onPress={onCalculateRoute}
           disabled={!canCalculate}
           activeOpacity={0.85}
         >
           {isCalculating ? (
-            <ActivityIndicator size="small" color="#ffffff" />
+            <ActivityIndicator size="small" color={p.onAccent} />
           ) : (
-            <Navigation size={15} color="#ffffff" />
+            <Navigation size={15} color={p.onAccent} />
           )}
-          <Text style={styles.calculateBtnText}>
+          <Text style={[styles.calculateBtnText, { color: p.onAccent }]}>
             {isCalculating ? 'Calculating...' : 'Calculate Route'}
           </Text>
         </TouchableOpacity>
@@ -325,7 +324,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 4,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
     gap: 6,
   },
   cardHeader: {
@@ -338,7 +337,7 @@ const styles = StyleSheet.create({
   cardHeaderTitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748b',
+    color: '#6B6B6B',
     letterSpacing: 0.5,
   },
   collapseHeaderBtn: {
@@ -351,7 +350,7 @@ const styles = StyleSheet.create({
   collapseHeaderText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748b',
+    color: '#6B6B6B',
   },
   collapsedCard: {
     backgroundColor: '#ffffff',
@@ -362,7 +361,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
@@ -386,18 +385,18 @@ const styles = StyleSheet.create({
   collapsedName: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#171717',
     flexShrink: 1,
     maxWidth: '42%',
   },
   collapsedArrow: {
     fontSize: 10,
-    color: '#94a3b8',
+    color: '#9A9A9A',
     fontWeight: '600',
   },
   collapsedSub: {
     fontSize: 9,
-    color: '#64748b',
+    color: '#6B6B6B',
     marginTop: 1,
   },
   collapsedActions: {
@@ -448,18 +447,18 @@ const styles = StyleSheet.create({
   endpointLabel: {
     fontSize: 8.5,
     fontWeight: '800',
-    color: '#64748b',
+    color: '#6B6B6B',
     letterSpacing: 0.4,
   },
   endpointName: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#171717',
     lineHeight: 15,
   },
   coordSub: {
     fontSize: 9,
-    color: '#94a3b8',
+    color: '#9A9A9A',
     marginTop: 1,
   },
   actionButtonsRow: {
@@ -467,22 +466,22 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   actionBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#f1f5f9',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F0F0F0',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
   },
   actionBtnActiveStart: {
-    backgroundColor: '#15803d',
-    borderColor: '#14532d',
+    backgroundColor: '#111111',
+    borderColor: '#111111',
   },
   actionBtnActiveDest: {
-    backgroundColor: '#dc2626',
-    borderColor: '#b91c1c',
+    backgroundColor: '#444444',
+    borderColor: '#333333',
   },
   dividerRow: {
     flexDirection: 'row',
@@ -494,7 +493,7 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#E2E2E2',
   },
   swapBtn: {
     width: 24,
@@ -504,7 +503,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: '#D0D0D0',
     marginLeft: 6,
   },
   bottomActionsRow: {
@@ -518,16 +517,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 7,
-    backgroundColor: '#f8fafc',
+    minHeight: 44,
+    justifyContent: 'center',
+    backgroundColor: '#F7F7F7',
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E2E2',
     gap: 3,
   },
   clearBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#475569',
+    color: '#5A5A5A',
   },
   calculateBtn: {
     flex: 1,
@@ -536,6 +537,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primary,
     paddingVertical: 8,
+    minHeight: 44,
     borderRadius: 7,
     gap: 6,
     shadowColor: '#000',
@@ -545,7 +547,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   calculateBtnDisabled: {
-    backgroundColor: '#94a3b8',
+    backgroundColor: '#9A9A9A',
     elevation: 0,
     shadowOpacity: 0,
   },
