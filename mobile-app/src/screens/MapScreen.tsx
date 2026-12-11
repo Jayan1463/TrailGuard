@@ -457,15 +457,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
             <SourceDestinationSelector
               notice={routeNotice}
               coverageIssue={coverageIssue}
-              onTryDemo={() => {
-                setSourcePoint({ latitude: 46.5385, longitude: 8.4182 });
-                setDestinationPoint({ latitude: 46.5612, longitude: 8.4215 });
-                setSourceLabel('Pine Valley Trailhead');
-                setDestinationLabel('Eagle Rock Viewpoint');
-                setWaypoints([]);
-                setSelectionMode('source');
-                handleFitReserve();
-              }}
               sourcePoint={sourcePoint}
               destinationPoint={destinationPoint}
               sourceLabel={sourceLabel}

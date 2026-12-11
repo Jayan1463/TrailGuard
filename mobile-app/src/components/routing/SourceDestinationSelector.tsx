@@ -9,7 +9,6 @@ import { useTheme } from '../../theme/ThemeContext';
 interface Props {
   notice?: string;
   coverageIssue?: string;
-  onTryDemo?: () => void;
   sourcePoint: LatLngPoint | null;
   destinationPoint: LatLngPoint | null;
   sourceLabel?: string;
@@ -55,16 +54,13 @@ export const SourceDestinationSelector: React.FC<Props> = (props) => {
           <Text style={styles.eyebrow}>SILVERPINE · DEMO NETWORK</Text>
           <Text style={styles.heading}>Plan your walk ⌄</Text>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" style={styles.algorithmChip} onPress={props.onTryDemo} accessibilityLabel="Try demo route">
-          <Text style={styles.algorithmText}>Try demo</Text>
-        </TouchableOpacity>
       </View>
 
       <Text style={styles.guidance}>Routes use sample trails only. Search or tap the map to change a point.</Text>
       {(props.coverageIssue || props.notice) && <View style={styles.notice} accessibilityRole="alert" accessibilityLiveRegion="polite">
         <Text style={styles.noticeTitle}>{props.coverageIssue ? 'Outside demo coverage' : 'Route unavailable'}</Text>
         <Text style={styles.noticeText}>{props.coverageIssue || props.notice}</Text>
-        <Text style={styles.noticeText}>Choose points on the Silverpine trails, or tap Try demo above.</Text>
+        <Text style={styles.noticeText}>Choose a start and destination on the Silverpine trails.</Text>
       </View>}
       <View style={styles.endpointBox}>
         <TouchableOpacity accessibilityRole="button"
@@ -179,7 +175,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   eyebrow: { color: colors.forest600, fontSize: 11, letterSpacing: 1.1, fontWeight: '800' },
   heading: { color: colors.textPrimary, fontSize: 16, fontWeight: '700', marginTop: 1 },
-  algorithmChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radii.pill, backgroundColor: colors.forest50, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.forest200 },
   algorithmText: { color: colors.forest600, fontSize: 11, fontWeight: '800' },
   endpointBox: { borderRadius: radii.lg, backgroundColor: colors.surfaceMuted, padding: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   endpointRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', borderRadius: 13, paddingHorizontal: 8 },
