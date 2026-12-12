@@ -43,6 +43,7 @@ ceraphResolved = {
     ],
   },
 };
+ceraphResolved = require("@ceraph/react-native-mcp/metro-config").withCeraphMetroConfig(ceraphResolved, ceraphResolved.projectRoot ?? __dirname);
   return ceraphResolved;
 };
 const ceraphResolveConfig = (config) =>

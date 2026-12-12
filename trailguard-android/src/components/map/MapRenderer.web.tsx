@@ -19,6 +19,7 @@ export interface MapRendererProps {
   pinAName?: string;
   pinBName?: string;
   userLocation: LatLngPoint | null;
+  focusCoordinates?: LatLngPoint[];
   onMapPress?: (coord: LatLngPoint) => void;
   onPinADragEnd?: (coord: LatLngPoint) => void;
   onPinBDragEnd?: (coord: LatLngPoint) => void;

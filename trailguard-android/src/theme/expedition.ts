@@ -1,15 +1,15 @@
-/** TrailGuard Expedition semantic design tokens. */
+/** TrailGuard map interface design tokens. */
 export const expedition = {
   dark: {
-    background: '#101010', surface: '#1C1C1C', raised: '#292929',
-    accent: '#FFFFFF', text: '#F5F5F5', muted: '#BDBDBD',
-    warning: '#DDDDDD', danger: '#FFFFFF', border: '#454545',
-    onAccent: '#111111',
+    background: '#14221C', surface: '#203128', raised: '#2B4034',
+    accent: '#A8D2B7', text: '#F6F4EA', muted: '#B3C0B3',
+    warning: '#F0A172', danger: '#F28B82', border: '#405446',
+    onAccent: '#14221C',
   },
   light: {
-    background: '#F5F5F5', surface: '#FFFFFF', raised: '#EBEBEB',
-    accent: '#111111', text: '#171717', muted: '#5D5D5D',
-    warning: '#505050', danger: '#111111', border: '#D5D5D5',
+    background: '#FBF8F2', surface: '#FFFFFF', raised: '#F0F3EC',
+    accent: '#173B30', text: '#1D2A23', muted: '#728075',
+    warning: '#DA6E3C', danger: '#C94B3B', border: '#E4E7DF',
     onAccent: '#FFFFFF',
   },
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },

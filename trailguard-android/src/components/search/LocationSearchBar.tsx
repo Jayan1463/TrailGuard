@@ -27,7 +27,7 @@ interface LocationSearchBarProps {
 
 export const LocationSearchBar: React.FC<LocationSearchBarProps> = ({
   onSelectResult,
-  placeholder = 'Search any city, street, or destination globally...',
+  placeholder = 'Search places or trails',
 }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GeocodingResult[]>([]);
@@ -65,6 +65,8 @@ export const LocationSearchBar: React.FC<LocationSearchBarProps> = ({
         <Search size={18} color={colors.text.secondary} style={styles.searchIcon} />
         <TextInput
           style={styles.input}
+          accessibilityLabel="Search places"
+          testID="place-search-input"
           placeholder={placeholder}
           placeholderTextColor="#9A9A9A"
           value={query}
@@ -128,11 +130,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    borderRadius: 8,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: '#E2E2E2',
-    paddingHorizontal: 10,
-    height: 38,
+    paddingHorizontal: 16,
+    height: 52,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -140,11 +142,11 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   searchIcon: {
-    marginRight: 6,
+    marginRight: 10,
   },
   input: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 15,
     color: '#171717',
     paddingVertical: 0,
   },
@@ -156,7 +158,7 @@ const styles = StyleSheet.create({
   },
   resultsDropdown: {
     position: 'absolute',
-    top: 50,
+    top: 60,
     left: 0,
     right: 0,
     backgroundColor: '#ffffff',

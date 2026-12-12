@@ -6,7 +6,7 @@ import type { TrailNetworkDataset } from '../../types/trail';
  * pins, live GPS tracking, and route rendering.
  */
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import MapRenderer, { MapRendererRef } from './MapRenderer';
 import MapControls from './MapControls';
@@ -21,6 +21,8 @@ interface InteractiveMapProps {
   pinAName?: string;
   pinBName?: string;
   userLocation: LatLngPoint | null;
+  focusedPlace?: LatLngPoint | null;
+  focusCoordinates?: LatLngPoint[];
   activeSelectionMode: 'pinA' | 'pinB' | null;
   onMapCoordinateSelected: (coord: LatLngPoint) => void;
   onPinADragEnd?: (coord: LatLngPoint) => void;
@@ -29,8 +31,8 @@ interface InteractiveMapProps {
   onClearSelection?: () => void;
   onOpenDEM?: () => void;
   isLocating?: boolean;
-  statusFeedback?: string | null;
   showControls?: boolean;
+  controlsBottom?: number;
 }
 
 export const InteractiveMap: React.FC<InteractiveMapProps> = ({
@@ -41,6 +43,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   pinAName,
   pinBName,
   userLocation,
+  focusedPlace,
+  focusCoordinates,
   activeSelectionMode,
   onMapCoordinateSelected,
   onPinADragEnd,
@@ -49,10 +53,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onClearSelection,
   onOpenDEM,
   isLocating = false,
-  statusFeedback,
   showControls = true,
+  controlsBottom = 16,
 }) => {
   const mapRef = useRef<MapRendererRef>(null);
+
+  useEffect(() => {
+    if (focusedPlace) mapRef.current?.centerOnLocation(focusedPlace);
+  }, [focusedPlace]);
 
   const handleFitRoute = () => {
     if (realRoute && realRoute.routeCoordinates.length > 0) {
@@ -82,6 +90,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         pinAName={pinAName}
         pinBName={pinBName}
         userLocation={userLocation}
+        focusCoordinates={focusCoordinates}
         onMapPress={onMapCoordinateSelected}
         onPinADragEnd={onPinADragEnd}
         onPinBDragEnd={onPinBDragEnd}
@@ -95,7 +104,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               styles.selectionBadge,
               {
                 backgroundColor:
-                  activeSelectionMode === 'pinA' ? '#111111' : '#444444',
+                  activeSelectionMode === 'pinA' ? colors.pin.start : colors.pin.destination,
               },
             ]}
           >
@@ -110,15 +119,6 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </View>
       )}
 
-      {/* Feedback Toast */}
-      {statusFeedback && (
-        <View style={styles.feedbackContainer}>
-          <Text style={styles.feedbackText} numberOfLines={2}>
-            {statusFeedback}
-          </Text>
-        </View>
-      )}
-
       {/* Floating Map Controls (Hidden during navigation when HUD has its own controls) */}
       {showControls && (
         <MapControls
@@ -129,6 +129,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           hasActiveRoute={!!realRoute && realRoute.success}
           hasPins={!!pinA || !!pinB}
           isLocating={isLocating}
+          bottom={controlsBottom}
         />
       )}
     </View>
@@ -141,14 +142,16 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     position: 'relative',
-    backgroundColor: '#F0F0F0',
+    backgroundColor: '#FBF8F2',
   },
   selectionBanner: {
     position: 'absolute',
     top: 8,
     left: 10,
     right: 10,
-    backgroundColor: 'rgba(15, 23, 42, 0.94)',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DADCE0',
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 8,
@@ -157,7 +160,7 @@ const styles = StyleSheet.create({
     zIndex: 30,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
     elevation: 5,
   },
@@ -173,29 +176,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   selectionText: {
-    color: '#F7F7F7',
+    color: '#1D2A23',
     fontSize: 11,
     fontWeight: '600',
     flex: 1,
-  },
-  feedbackContainer: {
-    position: 'absolute',
-    bottom: 65,
-    left: 12,
-    right: 60,
-    backgroundColor: 'rgba(15, 23, 42, 0.94)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderLeftWidth: 3,
-    borderLeftColor: '#4A4A4A',
-    zIndex: 22,
-    elevation: 4,
-  },
-  feedbackText: {
-    color: '#F7F7F7',
-    fontSize: 11,
-    fontWeight: '600',
   },
 });
 

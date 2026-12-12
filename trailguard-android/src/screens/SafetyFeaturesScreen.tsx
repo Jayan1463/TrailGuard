@@ -38,7 +38,7 @@ import { tripSafetyMonitor } from '../services/safety/tripSafetyMonitor';
 import { TripSafetySession } from '../services/safety/safetyTypes';
 import { useExpeditionTheme } from '../theme/ExpeditionTheme';
 
-export const SafetyFeaturesScreen: React.FC = () => {
+export const SafetyFeaturesScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
   const { palette: p } = useExpeditionTheme();
   const [selectedFeature, setSelectedFeature] = useState<FutureFeatureItem | null>(null);
   const [session, setSession] = useState<TripSafetySession | null>(null);
@@ -78,6 +78,7 @@ export const SafetyFeaturesScreen: React.FC = () => {
 
       {/* Screen Title Banner */}
       <View style={[styles.header, { backgroundColor: p.background, borderBottomColor: p.border }]}>
+        {onBack && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to Profile" onPress={onBack}><Text style={{ color: p.accent, fontSize: 14, fontWeight: '700', marginBottom: 8 }}>‹ Profile</Text></TouchableOpacity>}
         <View style={styles.headerRow}>
           <Shield size={24} color={p.accent} />
           <Text style={[styles.headerTitle, { color: p.text }]}>Safety centre</Text>
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 24,
+    paddingBottom: 120,
     gap: 10,
   },
   card: {

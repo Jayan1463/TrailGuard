@@ -282,8 +282,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontFamily: 'Georgia',
+    fontSize: 24,
+    fontWeight: '700',
     color: colors.text.primary,
   },
   headerSubtitle: {
@@ -293,6 +294,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 14,
+    paddingBottom: 120,
     gap: 12,
   },
   routeCard: {

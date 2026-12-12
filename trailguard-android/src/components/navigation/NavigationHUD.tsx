@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   offRouteBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#333333',
+    backgroundColor: '#D93025',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   },
   maneuverCard: {
     flexDirection: 'row',
-    backgroundColor: '#080808', // Forest green 950
+    backgroundColor: '#173B30',
     borderRadius: 12,
     padding: 14,
     alignItems: 'center',
@@ -302,14 +302,14 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 8,
     borderWidth: 1,
-    borderColor: '#111111',
+    borderColor: '#245A41',
     gap: 14,
   },
   maneuverIconBox: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#111111',
+    backgroundColor: '#245A41',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   distanceToTurn: {
-    color: '#dddddd', // Soft emerald green
+    color: '#F0F3EC',
     fontSize: 15,
     fontWeight: '800',
     letterSpacing: 0.2,
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
   nextPreviewBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#171717', // Navy slate
+    backgroundColor: '#103126',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -472,13 +472,13 @@ const styles = StyleSheet.create({
   durationLabel: { color: '#6B6B6B', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   durationRow: { flexDirection: 'row', gap: 7 },
   durationChoice: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 9, paddingVertical: 10, backgroundColor: '#F7F7F7' },
-  durationChoiceActive: { borderColor: '#111111', backgroundColor: '#EEEEEE' },
+  durationChoiceActive: { borderColor: '#173B30', backgroundColor: '#F0F3EC' },
   durationChoiceText: { color: '#5A5A5A', fontSize: 12, fontWeight: '700' },
-  durationChoiceTextActive: { color: '#111111', fontWeight: '900' },
+  durationChoiceTextActive: { color: '#103126', fontWeight: '900' },
   modalActions: { flexDirection: 'row', gap: 10 },
   cancelRestBtn: { flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 10, backgroundColor: '#F0F0F0' },
   cancelRestText: { color: '#404040', fontWeight: '800' },
-  confirmRestBtn: { flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 13, borderRadius: 10, backgroundColor: '#222222' },
+  confirmRestBtn: { flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 13, borderRadius: 10, backgroundColor: '#173B30' },
   confirmRestText: { color: '#fff', fontWeight: '900' },
   endNavBtn: {
     flex: 1,

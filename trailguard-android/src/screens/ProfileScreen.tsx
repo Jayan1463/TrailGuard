@@ -1,13 +1,14 @@
 import React from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronRight, Compass, MapPinned, Settings2, ShieldCheck } from 'lucide-react-native';
+import { ChevronRight, Compass, MapPinned, ShieldCheck } from 'lucide-react-native';
 import { Appearance, useExpeditionTheme } from '../theme/ExpeditionTheme';
 import { expedition } from '../theme/expedition';
 
-export function ProfileScreen({ onOpenTerrain }: { onOpenTerrain: () => void }) {
+export function ProfileScreen({ onOpenTerrain, onOpenSafety }: { onOpenTerrain: () => void; onOpenSafety: () => void }) {
   const { palette: p, appearance, setAppearance } = useExpeditionTheme();
   const rows: { label: string; detail: string; action: () => void; icon: React.ReactNode }[] = [
+    { label: 'Safety centre', detail: 'Trip check-ins and nearby alert tools', action: onOpenSafety, icon: <ShieldCheck color={p.accent} size={20} /> },
     { label: 'Terrain & routing', detail: 'Objective, slope limit, imported datasets', action: onOpenTerrain, icon: <MapPinned color={p.accent} size={20} /> },
     { label: 'Device permissions', detail: 'Manage location and Bluetooth in system settings', action: () => Linking.openSettings(), icon: <ShieldCheck color={p.accent} size={20} /> },
   ];
@@ -47,9 +48,9 @@ export function ProfileScreen({ onOpenTerrain }: { onOpenTerrain: () => void }) 
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 }, content: { padding: expedition.space.lg, paddingBottom: 40 },
+  root: { flex: 1 }, content: { padding: expedition.space.lg, paddingBottom: 120 },
   eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4, marginBottom: 8 },
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.7 },
+  title: { fontFamily: 'Georgia', fontSize: 28, fontWeight: '700', letterSpacing: -0.7 },
   intro: { fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 20 },
   section: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, marginTop: 20, marginBottom: 10 },
   card: { borderWidth: 1, borderRadius: expedition.radius.lg, padding: 16 },

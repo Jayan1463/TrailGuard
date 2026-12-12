@@ -12,6 +12,7 @@ interface MapControlsProps {
   hasActiveRoute: boolean;
   hasPins?: boolean;
   isLocating?: boolean;
+  bottom?: number;
 }
 
 export const MapControls: React.FC<MapControlsProps> = ({
@@ -22,10 +23,11 @@ export const MapControls: React.FC<MapControlsProps> = ({
   hasActiveRoute,
   hasPins,
   isLocating = false,
+  bottom = 16,
 }) => {
   const { palette: p } = useExpeditionTheme();
   return (
-    <View style={styles.floatingControls}>
+    <View style={[styles.floatingControls, { bottom }]}>
       {onOpenDEM && (
         <TouchableOpacity
           style={[styles.button, styles.demButton, { backgroundColor: p.surface, borderColor: p.border }]}
