@@ -21,6 +21,7 @@ export interface MapRendererProps {
   userLocation: LatLngPoint | null;
   focusCoordinates?: LatLngPoint[];
   controlsBottom?: number;
+  controlsVisible?: boolean;
   onMapPress?: (coord: LatLngPoint) => void;
   onPinADragEnd?: (coord: LatLngPoint) => void;
   onPinBDragEnd?: (coord: LatLngPoint) => void;

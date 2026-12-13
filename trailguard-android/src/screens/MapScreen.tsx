@@ -1,3 +1,5 @@
+import { ui, bottomNavigationHeight } from '../theme/ui';
+import type { ExpeditionPalette } from '../theme/expedition';
 /**
  * TRAILGUARD Android: Main Interactive Map & Route Planner Screen
  *
@@ -20,7 +22,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mountain, X, CheckCircle } from 'lucide-react-native';
 import { LocationPermissionBanner } from '../components/common/LocationPermissionBanner';
 import { LocationSearchBar } from '../components/search/LocationSearchBar';
@@ -63,7 +65,12 @@ interface MapScreenProps {
 }
 
 export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode = 'plan', terrainRequest = 0, onOpenPlan, suggestedTrail, onNavigationChange }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   const { palette: p } = useExpeditionTheme();
+  const insets = useSafeAreaInsets();
+  const routeCardBottom = bottomNavigationHeight(insets.bottom) + ui.control.panelGap;
   const [settings, setSettings] = useState(DEFAULT_TERRAIN_SETTINGS);
   const [workspace, setWorkspace] = useState<ImportedWorkspace>({});
   const [activeDataset, setActiveDataset] = useState(alpineDataset);
@@ -82,6 +89,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
   const [pinBName, setPinBName] = useState<string>(initialRoute?.destinationName || 'Not selected');
 
   // Real Route State
+  const terrainSettingsRef = useRef<{ save: () => Promise<void> }>(null);
   const [routeCardHeight, setRouteCardHeight] = useState(0);
   const [realRoute, setRealRoute] = useState<RealRouteResult | null>(initialRoute || null);
   const [expandedRoute, setExpandedRoute] = useState<RealRouteResult | null>(null);
@@ -371,6 +379,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       return;
     }
 
+    setActiveSelectionMode(null);
     setIsCalculating(true);
 
     if (settings.routingMode === 'offTrail') {
@@ -533,6 +542,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
 
   // Load Mont Blanc Study Area Preset (Les Houches to Les Bossons Alpine Hub)
   const handleLoadMontBlancPreset = () => {
+    setActiveSelectionMode(null);
     const startCoord: LatLngPoint = { latitude: 45.8903, longitude: 6.7983 }; // Les Houches
     const endCoord: LatLngPoint = { latitude: 45.9030, longitude: 6.8370 }; // Les Bossons
     setPinA(startCoord);
@@ -540,6 +550,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     setPinB(endCoord);
     setPinBName('Les Bossons Alpine Hub');
     setIsDemModalOpen(false);
+    setActiveSelectionMode(null);
     setIsCalculating(true);
 
 
@@ -804,7 +815,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
           onOpenDEM={() => setIsDemModalOpen(true)}
           isLocating={isLocatingGPS}
           showControls={!isNavigating && !detailsExpanded}
-          controlsBottom={!isNavigating && screenMode === 'plan' && realRoute?.success ? 122 + routeCardHeight + 12 : 112}
+          controlsBottom={!isNavigating && screenMode === 'plan' && realRoute?.success ? routeCardBottom + routeCardHeight + ui.control.panelGap : routeCardBottom}
         />
 
         {!isNavigating && !detailsExpanded && (
@@ -872,7 +883,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         )}
 
         {!isNavigating && screenMode === 'plan' && realRoute?.success && (
-          <View style={styles.routeSheetOverlay} onLayout={event => setRouteCardHeight(event.nativeEvent.layout.height)}>
+          <View style={[styles.routeSheetOverlay, { bottom: routeCardBottom }]} onLayout={event => setRouteCardHeight(event.nativeEvent.layout.height)}>
             <RouteDetailsSheet
               demService={demService}
               route={realRoute}
@@ -896,20 +907,20 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         transparent={true}
         onRequestClose={() => setIsDemModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
+        <SafeAreaView style={styles.modalOverlay} edges={['top', 'bottom']}>
           <View style={styles.demModalCard}>
             <View style={styles.modalHeader}>
               <View style={styles.modalHeaderTitleRow}>
-                <Mountain size={20} color="#111111" />
+                <Mountain size={20} color={designPalette.text} />
                 <Text style={styles.modalTitle}>Terrain tools</Text>
               </View>
-              <TouchableOpacity testID="close-terrain-tools" accessibilityLabel="Close terrain tools" onPress={() => setIsDemModalOpen(false)} style={styles.closeBtn}>
-                <X size={20} color="#6B6B6B" />
+              <TouchableOpacity testID="close-terrain-tools" accessibilityRole="button" accessibilityLabel="Close terrain tools" onPress={() => setIsDemModalOpen(false)} style={styles.closeBtn}>
+                <X size={20} color={designPalette.muted} />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} trailSearchPoint={pinA??userLocation} onSettings={(value) => {setSettings(value);setRealRoute(null);setIsDemModalOpen(false);}} onImport={(value,dem,dataset) => {
+              {isDemModalOpen && <TerrainSettingsPanel saveActionRef={terrainSettingsRef} settings={settings} workspace={workspace} trailSearchPoint={pinA??userLocation} onSettings={(value) => {setSettings(value);setRealRoute(null);setIsDemModalOpen(false);}} onImport={(value,dem,dataset) => {
                 handleEndNavigation();setWorkspace(value);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);setRealRoute(null);
                 setPinA(null);setPinB(null);setPinAName('Not selected');setPinBName('Not selected');
               }} />}
@@ -929,7 +940,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
                 onPress={handleLoadMontBlancPreset}
                 activeOpacity={0.8}
               >
-                <CheckCircle size={16} color="#ffffff" />
+                <CheckCircle size={16} color={designPalette.onAccent} />
                 <Text style={styles.montBlancPresetText}>
                   {workspace.dem || workspace.trailText ? 'Restore bundled data to use the Mont Blanc preset' : 'Plan Mont Blanc Route (View DEM Profile)'}
                 </Text>
@@ -970,17 +981,18 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
                 );
               })}
             </ScrollView>
+            <TouchableOpacity testID="save-terrain-settings" accessibilityRole="button" onPress={() => void terrainSettingsRef.current?.save()} style={{ minHeight: ui.control.primary, marginTop: ui.space.md, borderRadius: ui.radius.control, backgroundColor: designPalette.accent, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: designPalette.onAccent, fontSize: ui.type.label, fontWeight: '600' }}>Save terrain settings</Text></TouchableOpacity>
           </View>
-        </View>
+        </SafeAreaView>
       </Modal>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
   },
   topControlsContainer: {
     position: 'absolute',
@@ -998,7 +1010,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     position: 'relative',
-    backgroundColor: '#F0F0F0',
+    backgroundColor: designPalette.raised,
   },
   modalOverlay: {
     flex: 1,
@@ -1010,10 +1022,11 @@ const styles = StyleSheet.create({
   demModalCard: {
     width: '100%',
     maxWidth: 420,
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
     borderRadius: 16,
     padding: 12,
-    maxHeight: '92%',
+    maxHeight: '100%',
+    flexShrink: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
@@ -1034,16 +1047,20 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#171717',
+    color: designPalette.text,
   },
   closeBtn: {
-    padding: 4,
+    width: ui.control.target,
+    height: ui.control.target,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalScroll: {
+    flexShrink: 1,
     gap: 10,
   },
   datasetInfoBanner: {
-    backgroundColor: '#F4F4F4',
+    backgroundColor: designPalette.raised,
     borderWidth: 1,
     borderColor: '#D8D8D8',
     borderRadius: 10,
@@ -1053,16 +1070,16 @@ const styles = StyleSheet.create({
   datasetInfoTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#111111',
+    color: designPalette.text,
     marginBottom: 4,
   },
   datasetInfoText: {
-    fontSize: 11,
-    color: '#404040',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     lineHeight: 16,
   },
   montBlancPresetBtn: {
-    backgroundColor: '#111111',
+    backgroundColor: designPalette.accent,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1078,14 +1095,14 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   montBlancPresetText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontSize: 13,
     fontWeight: '700',
   },
   sectionHeader: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#6B6B6B',
+    color: designPalette.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
@@ -1096,7 +1113,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 9,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    borderBottomColor: designPalette.border,
   },
   landmarkInfo: {
     flex: 1,
@@ -1105,11 +1122,11 @@ const styles = StyleSheet.create({
   landmarkTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#171717',
+    color: designPalette.text,
   },
   landmarkCoords: {
-    fontSize: 11,
-    color: '#6B6B6B',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     marginTop: 2,
   },
   landmarkRight: {
@@ -1118,28 +1135,28 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   elevBadge: {
-    backgroundColor: '#F0F0F0',
+    backgroundColor: designPalette.raised,
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#E2E2E2',
+    borderColor: designPalette.border,
   },
   elevBadgeText: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#111111',
+    color: designPalette.text,
   },
   selectPinBtn: {
-    backgroundColor: '#171717',
+    backgroundColor: designPalette.accent,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
   },
   selectPinText: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#ffffff',
+    color: designPalette.onAccent,
   },
 });
 

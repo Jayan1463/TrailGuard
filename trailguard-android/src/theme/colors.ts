@@ -6,23 +6,23 @@
 
 export const colors = {
   // Legacy names retained for existing call sites.
-  forest950: '#103126',
-  forest900: '#103126',
-  forest800: '#245A41',
-  forest700: '#173B30',
-  forest600: '#173B30',
-  forest500: '#4F8060',
-  forest200: '#D5E4D6',
-  forest100: '#F0F3EC',
-  forest50: '#F8FAF5',
+  forest950: '#354B68',
+  forest900: '#354B68',
+  forest800: '#4F6684',
+  forest700: '#4F6684',
+  forest600: '#4F6684',
+  forest500: '#73859C',
+  forest200: '#DCE4ED',
+  forest100: '#ECEFF3',
+  forest50: '#F7F8FA',
 
-  emerald600: '#188038',
-  emerald500: '#34A853',
-  emerald400: '#5BB974',
-  emerald300: '#81C995',
-  emerald200: '#A8DAB5',
-  emerald100: '#CEEAD6',
-  emerald50: '#E6F4EA',
+  emerald600: '#4F6684',
+  emerald500: '#647D9D',
+  emerald400: '#8096B1',
+  emerald300: '#A7B8CD',
+  emerald200: '#CBD7E6',
+  emerald100: '#E2E8F0',
+  emerald50: '#F0F3F7',
 
   // Secondary Navy / Slate
   navy950: '#111111',
@@ -42,8 +42,8 @@ export const colors = {
   dangerRedLight: '#FCE8E6',
   warningAmber: '#B06000',
   warningAmberLight: '#FEF7E0',
-  infoBlue: '#173B30',
-  infoBlueLight: '#F0F3EC',
+  infoBlue: '#4F6684',
+  infoBlueLight: '#ECEFF3',
 
   // Extended Amber / Crimson
   amber50: '#F6F6F6',
@@ -65,32 +65,32 @@ export const colors = {
   white: '#ffffff',
   black: '#000000',
   cardBg: '#ffffff',
-  screenBg: '#FBF8F2',
+  screenBg: '#F4F5F7',
   border: '#DADCE0',
   borderDark: '#BDC1C6',
-  textPrimary: '#1D2A23',
+  textPrimary: '#263240',
   textSecondary: '#5F6368',
   textMuted: '#80868B',
   textLight: '#9A9A9A',
 
   // Semantic Design System Aliases
-  primary: '#173B30',
-  primaryDark: '#103126',
-  primaryLight: '#A8D2B7',
+  primary: '#4F6684',
+  primaryDark: '#354B68',
+  primaryLight: '#B8C8DF',
   secondary: '#5F6368',
   surface: '#ffffff',
-  surfaceSubtle: '#FBF8F2',
-  background: '#FBF8F2',
+  surfaceSubtle: '#F4F5F7',
+  background: '#F4F5F7',
 
   text: {
-    primary: '#1D2A23',
+    primary: '#263240',
     secondary: '#5F6368',
     muted: '#80868B',
     inverse: '#ffffff',
   },
 
   pin: {
-    start: '#173B30',
+    start: '#4F6684',
     destination: '#DA6E3C',
     intermediate: '#777777',
   },
@@ -99,7 +99,7 @@ export const colors = {
     open: '#222222',
     closed: '#555555',
     restricted: '#777777',
-    routeActive: '#173B30',
+    routeActive: '#4F6684',
   },
 };
 

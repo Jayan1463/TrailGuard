@@ -1,3 +1,5 @@
+import { ui } from '../theme/ui';
+import type { ExpeditionPalette } from '../theme/expedition';
 import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
@@ -37,6 +39,9 @@ interface SavedRoutesScreenProps {
 export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
   onLoadRouteInPlanner,
 }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   const { palette: p } = useExpeditionTheme();
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
   const [query, setQuery] = useState('');
@@ -216,7 +221,7 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
                   onPress={() => handleDelete(item)}
                   accessibilityLabel="Delete route"
                 >
-                  <Trash2 size={16} color="#444444" />
+                  <Trash2 size={16} color={designPalette.muted} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -237,7 +242,7 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
               <Text style={[styles.modalTitle, { color: p.text }]}>
                 {exportModalContent?.type} Route Export
               </Text>
-              <TouchableOpacity onPress={() => setExportModalContent(null)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close route export" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }} onPress={() => setExportModalContent(null)}>
                 <Text style={[styles.modalCloseText, { color: p.accent }]}>Done</Text>
               </TouchableOpacity>
             </View>
@@ -254,7 +259,7 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
                 onPress={handleShare}
                 activeOpacity={0.8}
               >
-                <Share2 size={16} color="#ffffff" />
+                <Share2 size={16} color={designPalette.onAccent} />
                 <Text style={styles.shareBtnText}>Share / Copy</Text>
               </TouchableOpacity>
             </View>
@@ -265,30 +270,30 @@ export const SavedRoutesScreen: React.FC<SavedRoutesScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   tools: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 12 },
   searchBox: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
   searchInput: { flex: 1, paddingVertical: 8, fontSize: 14 },
   sortButton: { minHeight: 44, minWidth: 72, borderWidth: 1, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   safeArea: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
   },
   header: {
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: designPalette.border,
     backgroundColor: colors.surface,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   headerSubtitle: {
     fontSize: 12,
-    color: colors.text.secondary,
+    color: designPalette.muted,
     marginTop: 2,
   },
   listContent: {
@@ -300,7 +305,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: designPalette.border,
     padding: 14,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -320,23 +325,23 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   cardNodes: {
     fontSize: 12,
-    color: colors.text.secondary,
+    color: designPalette.muted,
     marginTop: 2,
   },
   algoPill: {
-    backgroundColor: '#F0F0F0',
+    backgroundColor: designPalette.raised,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
   algoPillText: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#5A5A5A',
+    color: designPalette.muted,
   },
   metricsRow: {
     flexDirection: 'row',
@@ -354,7 +359,7 @@ const styles = StyleSheet.create({
   metricText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   cardActions: {
     flexDirection: 'row',
@@ -368,12 +373,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.primary,
+    backgroundColor: designPalette.accent,
     paddingVertical: 8,
     borderRadius: 6,
   },
   loadBtnText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -383,12 +388,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: designPalette.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
   deleteIconBtn: {
-    backgroundColor: '#F5F5F5',
+    backgroundColor: designPalette.raised,
     borderColor: '#D5D5D5',
   },
   emptyContainer: {
@@ -409,12 +414,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: designPalette.text,
     marginBottom: 6,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: colors.text.secondary,
+    color: designPalette.muted,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -439,22 +444,22 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   modalCloseText: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.primary,
+    color: designPalette.accent,
   },
   exportScroll: {
-    backgroundColor: '#171717',
+    backgroundColor: designPalette.accent,
     borderRadius: 8,
     padding: 12,
     maxHeight: 350,
   },
   codeText: {
-    fontSize: 11,
-    color: '#9A9A9A',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     lineHeight: 16,
   },
   modalActions: {
@@ -465,12 +470,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.primary,
+    backgroundColor: designPalette.accent,
     paddingVertical: 12,
     borderRadius: 8,
   },
   shareBtnText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontSize: 13,
     fontWeight: '700',
   },

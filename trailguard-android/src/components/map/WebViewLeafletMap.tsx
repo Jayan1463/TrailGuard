@@ -39,6 +39,7 @@ export interface WebViewLeafletMapProps {
   userLocation: LatLngPoint | null;
   focusCoordinates?: LatLngPoint[];
   controlsBottom?: number;
+  controlsVisible?: boolean;
   onPinADragEnd?: (coord: LatLngPoint) => void;
   onPinBDragEnd?: (coord: LatLngPoint) => void;
   onMapPress?: (coord: LatLngPoint) => void;
@@ -64,6 +65,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       userLocation,
       focusCoordinates,
       controlsBottom = 112,
+      controlsVisible = true,
       onMapPress, onPinADragEnd, onPinBDragEnd,
       initialCenter,
       initialZoom = 13,
@@ -114,6 +116,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
 
       const statePayload = {
         controlsBottom,
+        controlsVisible,
         userLocation: userLocation ? [userLocation.latitude, userLocation.longitude] : null,
         pinA: pinA ? { lat: pinA.latitude, lng: pinA.longitude, name: pinAName } : null,
         pinB: pinB ? { lat: pinB.latitude, lng: pinB.longitude, name: pinBName } : null,
@@ -143,7 +146,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
     // Push updates whenever props change
     useEffect(() => {
       updateMapState();
-    }, [pinA, pinB, pinAName, pinBName, userLocation, realRoute, isMapLoaded, controlsBottom]);
+    }, [pinA, pinB, pinAName, pinBName, userLocation, realRoute, isMapLoaded, controlsBottom, controlsVisible]);
 
     useEffect(() => {
       if (!isMapLoaded || !focusCoordinates?.length) return;
@@ -263,8 +266,8 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       border-right: 6px solid transparent;
       margin-top: -1px;
     }
-    .pin-start .pin-circle { background-color: #173B30; }
-    .pin-start .pin-tip { border-top: 8px solid #173B30; }
+    .pin-start .pin-circle { background-color: #4F6684; }
+    .pin-start .pin-tip { border-top: 8px solid #4F6684; }
     .pin-dest .pin-circle { background-color: #DA6E3C; }
     .pin-dest .pin-tip { border-top: 8px solid #DA6E3C; }
 
@@ -282,7 +285,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       width: 10px;
       height: 10px;
       border-radius: 5px;
-      background-color: #173B30;
+      background-color: #4F6684;
       border: 1.5px solid #ffffff;
     }
   </style>
@@ -447,7 +450,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       if (snapConnectorA) { map.removeLayer(snapConnectorA); snapConnectorA = null; }
       if (state.snappedPinA && state.snapDistanceA > 15 && state.pinA) {
         snapConnectorA = L.polyline([[state.pinA.lat, state.pinA.lng], [state.snappedPinA.lat, state.snappedPinA.lng]], {
-          color: '#173B30',
+          color: '#4F6684',
           weight: 2,
           opacity: 0.8,
           dashArray: '4, 4'
@@ -471,7 +474,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       }
 
       var layerControl = document.querySelector('.leaflet-control-layers');
-      if (layerControl) layerControl.style.marginBottom = state.controlsBottom + 'px';
+      if (layerControl) { layerControl.style.marginBottom = state.controlsBottom + 'px'; layerControl.style.display = state.controlsVisible ? '' : 'none'; }
 
       if (state.alternativeRoutes && state.alternativeRoutes.length > 0) {
         state.alternativeRoutes.forEach(function(altCoords) {
@@ -492,7 +495,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
         if (routePolylineOuter) map.removeLayer(routePolylineOuter);
         if (routePolylineInner) map.removeLayer(routePolylineInner);
 
-        var strokeColor = '#173B30';
+        var strokeColor = '#4F6684';
 
         routePolylineOuter = L.polyline(state.routeCoordinates, {
           color: '#ffffff',

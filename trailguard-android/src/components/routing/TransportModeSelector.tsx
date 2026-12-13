@@ -1,3 +1,6 @@
+import { ui } from '../../theme/ui';
+import type { ExpeditionPalette } from '../../theme/expedition';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 /**
  * TRAILGUARD Android: Terrain Transportation Mode Selector
  *
@@ -53,12 +56,15 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
   onSelectMode,
   disabled = false,
 }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   return (
     <View style={styles.container}>
       <View style={styles.scrollContent}>
         {MODES.map((mode) => {
           const isSelected = selectedMode === mode.id;
-          const activeColor = isSelected ? '#FFFFFF' : '#656B68';
+          const activeColor = isSelected ? designPalette.onAccent : designPalette.muted;
 
           return (
             <TouchableOpacity
@@ -66,7 +72,7 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
               style={[
                 styles.modeChip,
                 isSelected && styles.modeChipSelected,
-                { backgroundColor: isSelected ? '#171717' : '#F5F5F3', borderColor: isSelected ? '#171717' : '#E2E2E2' },
+                { backgroundColor: isSelected ? designPalette.accent : designPalette.raised, borderColor: isSelected ? designPalette.accent : designPalette.border },
                 disabled && styles.disabled,
               ]}
               onPress={() => onSelectMode(mode.id)}
@@ -88,7 +94,7 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   container: {
     marginVertical: 3,
   },
@@ -102,26 +108,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flex: 1,
     minWidth: 0,
-    minHeight: 42,
+    minHeight: ui.control.target,
     gap: 4,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: designPalette.raised,
     paddingVertical: 4,
     paddingHorizontal: 3,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#E2E2E2',
+    borderColor: designPalette.border,
   },
   modeChipSelected: {
-    backgroundColor: '#171717',
-    borderColor: '#171717',
+    backgroundColor: designPalette.accent,
+    borderColor: designPalette.border,
   },
   modeLabel: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#5A5A5A',
+    color: designPalette.muted,
   },
   modeLabelSelected: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
   },
   disabled: {
     opacity: 0.6,

@@ -1,7 +1,9 @@
+import { ui } from '../../theme/ui';
+import type { ExpeditionPalette } from '../../theme/expedition';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { MapPinOff, AlertCircle } from 'lucide-react-native';
-import { colors } from '../../theme/colors';
 
 interface LocationPermissionBannerProps {
   status: 'granted' | 'denied' | 'undetermined';
@@ -14,12 +16,15 @@ export const LocationPermissionBanner: React.FC<LocationPermissionBannerProps> =
   onRequestPermission,
   onDismiss,
 }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   if (status === 'granted') return null;
 
   return (
     <View style={styles.bannerContainer}>
       <View style={styles.iconContainer}>
-        <MapPinOff size={18} color="#444444" />
+        <MapPinOff size={18} color={designPalette.muted} />
       </View>
       <View style={styles.textContainer}>
         <Text style={styles.bannerTitle}>Location Access Optional</Text>
@@ -49,11 +54,11 @@ export const LocationPermissionBanner: React.FC<LocationPermissionBannerProps> =
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   bannerContainer: {
     backgroundColor: '#F6F6F6',
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: designPalette.border,
     paddingHorizontal: 12,
     paddingVertical: 5,
     flexDirection: 'row',
@@ -63,7 +68,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     padding: 6,
     borderRadius: 20,
-    backgroundColor: '#E5E5E5',
+    backgroundColor: designPalette.raised,
   },
   textContainer: {
     flex: 1,
@@ -71,11 +76,11 @@ const styles = StyleSheet.create({
   bannerTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#333333',
+    color: designPalette.text,
   },
   bannerDescription: {
-    fontSize: 11,
-    color: '#444444',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     marginTop: 1,
   },
   actionRow: {
@@ -90,8 +95,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   actionButtonText: {
-    color: '#ffffff',
-    fontSize: 11,
+    color: designPalette.onAccent,
+    fontSize: ui.type.caption,
     fontWeight: '700',
   },
   dismissButton: {
@@ -99,8 +104,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   dismissButtonText: {
-    color: '#333333',
-    fontSize: 11,
+    color: designPalette.text,
+    fontSize: ui.type.caption,
     fontWeight: '600',
   },
 });

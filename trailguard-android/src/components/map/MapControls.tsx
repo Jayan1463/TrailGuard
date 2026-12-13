@@ -29,7 +29,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
   return (
     <View style={[styles.floatingControls, { bottom }]}>
       {onOpenDEM && (
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           style={[styles.button, styles.demButton, { backgroundColor: p.surface, borderColor: p.border }]}
           testID="open-terrain-tools"
           onPress={onOpenDEM}
@@ -40,7 +40,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
         </TouchableOpacity>
       )}
       {hasActiveRoute && onFitRoute && (
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           style={[styles.button, styles.routeButton, { backgroundColor: p.accent, borderColor: p.accent }]}
           onPress={onFitRoute}
           activeOpacity={0.8}
@@ -51,7 +51,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
       )}
 
       {hasPins && onClear && (
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           style={[styles.button, { backgroundColor: p.surface, borderColor: p.border }]}
           onPress={onClear}
           activeOpacity={0.8}
@@ -61,7 +61,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
         </TouchableOpacity>
       )}
 
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button"
         style={[styles.button, isLocating && styles.locatingButton, { backgroundColor: p.surface, borderColor: p.border }]}
         onPress={onRecenterGPS}
         activeOpacity={0.8}

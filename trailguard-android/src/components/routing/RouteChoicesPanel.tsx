@@ -61,7 +61,7 @@ export const RouteChoicesPanel: React.FC<RouteChoicesPanelProps> = ({
 
           return (
             <TouchableOpacity
-              key={choice.id + index}
+              accessibilityRole="button" accessibilityLabel={`Select ${choice.profileLabel}`} accessibilityState={{ selected: isActive }} key={choice.id + index}
               style={[styles.routeCard,choices.length===1&&styles.singleRouteCard,isActive&&styles.routeCardActive,{ backgroundColor: p.raised, borderColor: isActive ? p.accent : p.border }]}
               onPress={() => onSelectChoice(index)}
               activeOpacity={0.8}
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   routeCard: {
-    width: 175,
+    width: 244,
     backgroundColor: '#ffffff',
     borderRadius: 8,
     borderWidth: 1.5,

@@ -1,0 +1,8 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "App: com.mrithyunjayanm.trailguard\nApplication \"TRAILGUARD\" @(197,426) 393x852\n  StaticText \"Your routes\" @(197,87) 361x29\n    StaticText \"Your routes\" @(197,87) 361x29\n  StaticText \"0 routes stored on this device · route geometry available offline\" @(197,119) 361x31\n    StaticText \"0 routes stored on this device · route geometry available offline\" @(197,119) 361x31\n  StaticText \"No saved routes yet\" @(196,524) 153x19\n    StaticText \"No saved routes yet\" @(196,524) 153x19\n  StaticText \"Plan a route, then choose Save Route to keep its geometry on this device.\" @(197,557) 329x36\n    StaticText \"Plan a route, then choose Save Route to keep its geometry on this device.\" @(197,557) 329x36\n  Other \"Plan\" #tab-plan @(83,778) 114x58\n  Other \"Routes\" #tab-routes @(197,778) 114x58 [selected]\n  Other \"Profile\" #tab-profile @(310,778) 114x58"
+    }
+  ]
+}

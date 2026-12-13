@@ -1,0 +1,52 @@
+TOOLS 29
+CALL list_devices
+Mrithyunjayan M’s iPhone — iPhone 15 Pro iOS 27.2.1  [default]
+  udid=00008130-001240C236C0001C transport=wired tunnel=connected
+CALL start_driver
+[ios-device-mcp] generating runner project
+[ios-device-mcp] building runner for 00008130-001240C236C0001C (team ZL88RGW58V)
+[ios-device-mcp] starting driver on 00008130-001240C236C0001C
+Driver running on 00008130-001240C236C0001C: screen 393x852 pt, foreground com.apple.springboard
+CALL launch_app
+Launched com.mrithyunjayanm.trailguard
+CALL describe_ui
+App: com.mrithyunjayanm.trailguard
+Application "TRAILGUARD" @(197,426) 393x852
+  Other #terrain-map-webview @(197,456) 393x793
+    Button @(196,456) 26x22
+    Button "Layers" @(41,711) 44x44
+    Link "Leaflet" @(258,847) 27x11
+      StaticText "Leaflet" value=" Leaflet" @(258,847) 27x11
+    Link "OpenStreetMap" @(314,847) 58x11
+      StaticText "OpenStreetMap" @(314,847) 58x11
+    StaticText "contributors" value=" contributors" @(365,847) 46x11
+    Other "Vertical scroll bar, 1 page" value="0%" @(375,428) 30x738
+    Other "Horizontal scroll bar, 1 page" value="0%" @(197,834) 283x30
+    Other "Vertical scroll bar, 1 page" value="0%" @(375,428) 30x738
+    Other "Horizontal scroll bar, 1 page" value="0%" @(197,834) 283x30
+  TextField "Search places" #place-search-input placeholder="Search start or destination" @(211,95) 299x18
+  StaticText "Directions" @(113,160) 101x25
+    StaticText "Directions" @(113,160) 101x25
+  Button "Minimize directions" @(346,160) 32x32
+  Button "Trekking travel mode" @(71,212) 79x42 [selected]
+  Button "Jeep four wheel drive travel mode" @(155,212) 79x42
+  Button "Motorcycle travel mode" @(239,212) 79x42
+  Button "Mountain bike travel mode" @(323,212) 79x42
+  Button "Choose start on map" @(202,272) 236x46
+  Button "Use current location for start" @(338,272) 36x36
+  Button "Swap start and destination" @(47,301) 32x44
+  Button "Choose destination on map" @(202,330) 236x46
+  Button "Use current location for destination" @(338,330) 36x36
+  Button "Fastest" @(71,386) 79x40
+  Button "Shortest" @(155,386) 79x40
+  Button "Min ascent" @(239,386) 79x40
+  Button "Custom" @(323,386) 79x40
+  Button "Calculate Route" @(197,442) 331x48 [disabled]
+  Other "Open DEM Terrain Analysis & Study Area" #open-terrain-tools @(301,716) 48x48
+  Other "Recenter map on device GPS position" @(357,716) 48x48
+  Other "Plan" #tab-plan @(83,776) 114x58 [selected]
+  Other "Routes" #tab-routes @(197,776) 114x58
+  Other "Profile" #tab-profile @(310,776) 114x58
+CALL screenshot
+IMAGE saved /private/tmp/ios-device-mcp-test.jpg
+393x852 (screen 393x852 pt)

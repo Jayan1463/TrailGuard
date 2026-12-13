@@ -1,3 +1,6 @@
+import { ui } from '../../theme/ui';
+import type { ExpeditionPalette } from '../../theme/expedition';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -29,6 +32,9 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
   onConfirm,
   onClose,
 }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   const [latText, setLatText] = useState(
     initialCoords ? initialCoords.latitude.toFixed(5) : ''
   );
@@ -96,7 +102,7 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <X size={20} color={colors.text.secondary} />
+              <X size={20} color={designPalette.muted} />
             </TouchableOpacity>
           </View>
 
@@ -110,7 +116,7 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
             <TextInput
               style={styles.input}
               placeholder="e.g. 45.3340"
-              placeholderTextColor="#9A9A9A"
+              placeholderTextColor={designPalette.muted}
               keyboardType="numeric"
               value={latText}
               onChangeText={setLatText}
@@ -125,7 +131,7 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
             <TextInput
               style={styles.input}
               placeholder="e.g. 6.8610"
-              placeholderTextColor="#9A9A9A"
+              placeholderTextColor={designPalette.muted}
               keyboardType="numeric"
               value={lngText}
               onChangeText={setLngText}
@@ -166,7 +172,7 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.confirmButton} onPress={handleApply}>
-              <Check size={18} color="#ffffff" />
+              <Check size={18} color={designPalette.onAccent} />
               <Text style={styles.confirmButtonText}>Apply Pin {targetPin}</Text>
             </TouchableOpacity>
           </View>
@@ -176,7 +182,7 @@ export const CoordinateInputModal: React.FC<CoordinateInputModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.6)',
@@ -215,18 +221,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pinIndicatorText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontSize: 13,
     fontWeight: '700',
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   hintText: {
     fontSize: 12,
-    color: colors.text.secondary,
+    color: designPalette.muted,
     marginBottom: 16,
     lineHeight: 16,
   },
@@ -236,29 +242,29 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.text.primary,
+    color: designPalette.text,
     marginBottom: 6,
   },
   input: {
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: designPalette.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   presetSection: {
     marginBottom: 18,
-    backgroundColor: '#F7F7F7',
+    backgroundColor: designPalette.raised,
     padding: 10,
     borderRadius: 8,
   },
   presetLabel: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     fontWeight: '600',
-    color: colors.text.secondary,
+    color: designPalette.muted,
     marginBottom: 6,
   },
   presetRow: {
@@ -272,9 +278,9 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   presetChipText: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     fontWeight: '600',
-    color: '#404040',
+    color: designPalette.muted,
   },
   buttonRow: {
     flexDirection: 'row',
@@ -285,19 +291,19 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: designPalette.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButtonText: {
-    color: colors.text.secondary,
+    color: designPalette.muted,
     fontWeight: '600',
     fontSize: 14,
   },
   confirmButton: {
     flex: 2,
     flexDirection: 'row',
-    backgroundColor: colors.primary,
+    backgroundColor: designPalette.accent,
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
@@ -305,7 +311,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   confirmButtonText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontWeight: '700',
     fontSize: 14,
   },

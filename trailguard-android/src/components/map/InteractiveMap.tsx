@@ -92,14 +92,15 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         userLocation={userLocation}
         focusCoordinates={focusCoordinates}
         controlsBottom={controlsBottom}
+        controlsVisible={showControls}
         onMapPress={onMapCoordinateSelected}
         onPinADragEnd={onPinADragEnd}
         onPinBDragEnd={onPinBDragEnd}
       />
 
       {/* Mode Indicator Banner when user is actively tapping map to place a pin */}
-      {activeSelectionMode && (
-        <View style={styles.selectionBanner}>
+      {activeSelectionMode && showControls && (
+        <View style={[styles.selectionBanner, { top: undefined, bottom: controlsBottom + 112 }]}>
           <View
             style={[
               styles.selectionBadge,
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     position: 'relative',
-    backgroundColor: '#FBF8F2',
+    backgroundColor: '#F4F5F7',
   },
   selectionBanner: {
     position: 'absolute',
@@ -177,7 +178,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   selectionText: {
-    color: '#1D2A23',
+    color: '#263240',
     fontSize: 11,
     fontWeight: '600',
     flex: 1,

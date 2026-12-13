@@ -1,3 +1,5 @@
+import { ui } from '../theme/ui';
+import type { ExpeditionPalette } from '../theme/expedition';
 /**
  * TRAILGUARD Android: More Safety Features Screen
  *
@@ -39,6 +41,9 @@ import { TripSafetySession } from '../services/safety/safetyTypes';
 import { useExpeditionTheme } from '../theme/ExpeditionTheme';
 
 export const SafetyFeaturesScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   const { palette: p } = useExpeditionTheme();
   const [selectedFeature, setSelectedFeature] = useState<FutureFeatureItem | null>(null);
   const [session, setSession] = useState<TripSafetySession | null>(null);
@@ -46,7 +51,7 @@ export const SafetyFeaturesScreen: React.FC<{ onBack?: () => void }> = ({ onBack
   const available = SAFETY_FEATURES.filter(item => item.statusLabel === 'Active');
   const planned = SAFETY_FEATURES.filter(item => item.statusLabel !== 'Active');
 
-  const renderIcon = (name: string, size = 22, color = colors.primary) => {
+  const renderIcon = (name: string, size = 22, color = designPalette.accent) => {
     switch (name) {
       case 'HardDrive':
         return <HardDrive size={size} color={color} />;
@@ -55,7 +60,7 @@ export const SafetyFeaturesScreen: React.FC<{ onBack?: () => void }> = ({ onBack
       case 'Footprints':
         return <Footprints size={size} color={color} />;
       case 'ShieldAlert':
-        return <ShieldAlert size={size} color="#333333" />;
+        return <ShieldAlert size={size} color={designPalette.text} />;
       case 'Users':
         return <Users size={size} color={color} />;
       case 'Radio':
@@ -78,7 +83,7 @@ export const SafetyFeaturesScreen: React.FC<{ onBack?: () => void }> = ({ onBack
 
       {/* Screen Title Banner */}
       <View style={[styles.header, { backgroundColor: p.background, borderBottomColor: p.border }]}>
-        {onBack && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to Profile" onPress={onBack}><Text style={{ color: p.accent, fontSize: 14, fontWeight: '700', marginBottom: 8 }}>‹ Profile</Text></TouchableOpacity>}
+        {onBack && <TouchableOpacity accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} accessibilityLabel="Back to Profile" onPress={onBack}><Text style={{ color: p.accent, fontSize: 14, fontWeight: '700', marginBottom: 8 }}>‹ Profile</Text></TouchableOpacity>}
         <View style={styles.headerRow}>
           <Shield size={24} color={p.accent} />
           <Text style={[styles.headerTitle, { color: p.text }]}>Safety centre</Text>
@@ -208,20 +213,20 @@ export const SafetyFeaturesScreen: React.FC<{ onBack?: () => void }> = ({ onBack
   );
 };
 
-const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, marginTop: 12, marginBottom: 2 },
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
+  sectionTitle: { fontSize: ui.type.caption, fontWeight: '700', letterSpacing: 0.3, marginTop: 12, marginBottom: 2 },
   plannedRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   screenContainer: {
     flex: 1,
-    backgroundColor: '#F7F7F7',
+    backgroundColor: designPalette.raised,
   },
   header: {
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 10,
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: designPalette.border,
   },
   headerRow: {
     flexDirection: 'row',
@@ -231,18 +236,18 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: designPalette.accent,
     letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 12,
-    color: colors.text.secondary,
+    color: designPalette.muted,
     marginTop: 4,
     lineHeight: 16,
   },
   noticeCard: {
     flexDirection: 'row',
-    backgroundColor: '#F4F4F4',
+    backgroundColor: designPalette.raised,
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 4,
@@ -254,7 +259,7 @@ const styles = StyleSheet.create({
   },
   noticeIcon: {
     marginTop: 2,
-    color: colors.primary,
+    color: designPalette.accent,
   },
   noticeContent: {
     flex: 1,
@@ -262,12 +267,12 @@ const styles = StyleSheet.create({
   noticeTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: designPalette.accent,
     marginBottom: 2,
   },
   noticeText: {
-    fontSize: 11,
-    color: colors.text.secondary,
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     lineHeight: 15,
   },
   scrollArea: {
@@ -280,11 +285,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   card: {
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E2E2',
+    borderColor: designPalette.border,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -300,7 +305,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F4F4F4',
+    backgroundColor: designPalette.raised,
     borderWidth: 1,
     borderColor: '#D8D8D8',
     justifyContent: 'center',
@@ -316,16 +321,16 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   categoryText: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#444444',
+    color: designPalette.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   indexText: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#9A9A9A',
+    color: designPalette.muted,
   },
   cardTitle: {
     fontSize: 15,
@@ -346,7 +351,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E5E5E5',
+    backgroundColor: designPalette.raised,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -361,13 +366,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#555555',
   },
   statusBadgeText: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#444444',
+    color: designPalette.muted,
   },
-  activeStatusBadge: { backgroundColor: '#EEEEEE', borderColor: '#dddddd' },
-  activeStatusDot: { backgroundColor: '#333333' },
-  activeStatusText: { color: '#222222' },
+  activeStatusBadge: { backgroundColor: designPalette.raised, borderColor: '#dddddd' },
+  activeStatusDot: { backgroundColor: designPalette.accent },
+  activeStatusText: { color: designPalette.text },
   footerSpacing: {
     height: 40,
   },
@@ -381,7 +386,7 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 400,
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
     borderRadius: 16,
     padding: 20,
     shadowColor: '#000',
@@ -406,7 +411,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#F4F4F4',
+    backgroundColor: designPalette.raised,
     borderWidth: 1,
     borderColor: '#D8D8D8',
     justifyContent: 'center',
@@ -416,9 +421,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalCategory: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#444444',
+    color: designPalette.muted,
     textTransform: 'uppercase',
   },
   modalTitle: {
@@ -437,7 +442,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: '#E5E5E5',
+    backgroundColor: designPalette.raised,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
@@ -454,7 +459,7 @@ const styles = StyleSheet.create({
   modalStatusText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#444444',
+    color: designPalette.muted,
   },
   modalDescription: {
     fontSize: 13,
@@ -463,25 +468,25 @@ const styles = StyleSheet.create({
   },
   modalInfoBox: {
     flexDirection: 'row',
-    backgroundColor: '#F0F0F0',
+    backgroundColor: designPalette.raised,
     padding: 10,
     borderRadius: 8,
     gap: 8,
   },
   modalInfoText: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     color: colors.textSecondary,
     flex: 1,
     lineHeight: 16,
   },
   modalDismissBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: designPalette.accent,
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
   },
   modalDismissText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontSize: 14,
     fontWeight: '700',
   },

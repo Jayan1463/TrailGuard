@@ -1,3 +1,6 @@
+import { ui } from '../theme/ui';
+import type { ExpeditionPalette } from '../theme/expedition';
+import { useExpeditionTheme } from '../theme/ExpeditionTheme';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -23,6 +26,9 @@ import { TrailNode, TrailSegment } from '../types/trail';
 import { colors } from '../theme/colors';
 
 export const TrailNetworkScreen: React.FC = () => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   const [tab, setTab] = useState<'segments' | 'nodes'>('segments');
   const [search, setSearch] = useState('');
 
@@ -56,7 +62,7 @@ export const TrailNetworkScreen: React.FC = () => {
           style={[styles.tabBtn, tab === 'segments' && styles.tabBtnActive]}
           onPress={() => setTab('segments')}
         >
-          <Layers size={14} color={tab === 'segments' ? colors.primary : colors.text.secondary} />
+          <Layers size={14} color={tab === 'segments' ? designPalette.accent : designPalette.muted} />
           <Text style={[styles.tabText, tab === 'segments' && styles.tabTextActive]}>
             Trail Segments ({sampleTrailData.segments.length})
           </Text>
@@ -66,7 +72,7 @@ export const TrailNetworkScreen: React.FC = () => {
           style={[styles.tabBtn, tab === 'nodes' && styles.tabBtnActive]}
           onPress={() => setTab('nodes')}
         >
-          <Mountain size={14} color={tab === 'nodes' ? colors.primary : colors.text.secondary} />
+          <Mountain size={14} color={tab === 'nodes' ? designPalette.accent : designPalette.muted} />
           <Text style={[styles.tabText, tab === 'nodes' && styles.tabTextActive]}>
             Trail Nodes ({sampleTrailData.nodes.length})
           </Text>
@@ -75,11 +81,11 @@ export const TrailNetworkScreen: React.FC = () => {
 
       {/* Search Filter */}
       <View style={styles.searchWrap}>
-        <Search size={16} color={colors.text.secondary} />
+        <Search size={16} color={designPalette.muted} />
         <TextInput
           style={styles.searchInput}
           placeholder={`Filter ${tab}...`}
-          placeholderTextColor="#9A9A9A"
+          placeholderTextColor={designPalette.muted}
           value={search}
           onChangeText={setSearch}
         />
@@ -110,11 +116,11 @@ export const TrailNetworkScreen: React.FC = () => {
                     ]}
                   >
                     {isClosed ? (
-                      <ShieldAlert size={12} color="#444444" />
+                      <ShieldAlert size={12} color={designPalette.muted} />
                     ) : isRestricted ? (
-                      <AlertTriangle size={12} color="#555555" />
+                      <AlertTriangle size={12} color={designPalette.muted} />
                     ) : (
-                      <CheckCircle size={12} color="#333333" />
+                      <CheckCircle size={12} color={designPalette.text} />
                     )}
                     <Text
                       style={[
@@ -190,32 +196,32 @@ export const TrailNetworkScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
   },
   header: {
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: designPalette.border,
     backgroundColor: colors.surface,
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   headerSubtitle: {
     fontSize: 12,
-    color: colors.text.secondary,
+    color: designPalette.muted,
     marginTop: 2,
   },
   tabsRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: designPalette.border,
     backgroundColor: colors.surfaceSubtle,
   },
   tabBtn: {
@@ -229,16 +235,16 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabBtnActive: {
-    borderBottomColor: colors.primary,
-    backgroundColor: '#ffffff',
+    borderBottomColor: designPalette.accent,
+    backgroundColor: designPalette.surface,
   },
   tabText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.text.secondary,
+    color: designPalette.muted,
   },
   tabTextActive: {
-    color: colors.primary,
+    color: designPalette.accent,
     fontWeight: '700',
   },
   searchWrap: {
@@ -251,14 +257,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: designPalette.border,
     height: 38,
   },
   searchInput: {
     flex: 1,
     marginLeft: 6,
     fontSize: 13,
-    color: colors.text.primary,
+    color: designPalette.text,
     paddingVertical: 0,
   },
   listContent: {
@@ -269,7 +275,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: designPalette.border,
     padding: 12,
   },
   cardTopRow: {
@@ -280,7 +286,7 @@ const styles = StyleSheet.create({
   cardName: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: designPalette.text,
     flex: 1,
     marginRight: 8,
   },
@@ -293,50 +299,50 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   statusOpen: {
-    backgroundColor: '#EEEEEE',
+    backgroundColor: designPalette.raised,
   },
   statusClosed: {
     backgroundColor: '#E9E9E9',
   },
   statusRestricted: {
-    backgroundColor: '#E5E5E5',
+    backgroundColor: designPalette.raised,
   },
   statusText: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
   },
   statusTextOpen: {
-    color: '#111111',
+    color: designPalette.text,
   },
   statusTextClosed: {
-    color: '#444444',
+    color: designPalette.muted,
   },
   statusTextRestricted: {
-    color: '#444444',
+    color: designPalette.muted,
   },
   hazardNotice: {
-    backgroundColor: '#F5F5F5',
+    backgroundColor: designPalette.raised,
     borderLeftWidth: 3,
-    borderLeftColor: '#444444',
+    borderLeftColor: designPalette.border,
     padding: 6,
     borderRadius: 4,
     marginTop: 6,
   },
   hazardText: {
-    fontSize: 11,
-    color: '#444444',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     fontWeight: '500',
   },
   nodeTypePill: {
-    backgroundColor: '#EEEEEE',
+    backgroundColor: designPalette.raised,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   nodeTypeText: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#444444',
+    color: designPalette.muted,
   },
   detailsRow: {
     flexDirection: 'row',
@@ -345,13 +351,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   detailItem: {
-    fontSize: 11,
-    color: colors.text.secondary,
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     fontWeight: '500',
   },
   detailDot: {
-    fontSize: 11,
-    color: colors.text.muted,
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
   },
 });
 

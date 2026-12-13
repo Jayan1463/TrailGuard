@@ -1,3 +1,6 @@
+import { ui } from '../../theme/ui';
+import type { ExpeditionPalette } from '../../theme/expedition';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 /**
  * TRAILGUARD Android: Google Maps-Like Navigation HUD
  *
@@ -6,8 +9,9 @@
  * remaining distance, live ETA, off-route warnings, and session controls.
  */
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import { Modal, StyleSheet, View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { Modal, KeyboardAvoidingView, Platform, StyleSheet, View, Text, TextInput, TouchableOpacity } from 'react-native';
 import {
   CornerUpLeft,
   CornerUpRight,
@@ -48,6 +52,10 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
   onAddRest,
   onEndRest,
 }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
+  const insets = useSafeAreaInsets();
   const [restModalVisible, setRestModalVisible] = useState(false);
   const [restDuration, setRestDuration] = useState(15);
   const [restLabel, setRestLabel] = useState('');
@@ -73,7 +81,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
     const modifier = (step.maneuverModifier || '').toLowerCase();
 
     if (type === 'arrive') {
-      return <Flag size={size} color="#555555" />;
+      return <Flag size={size} color={designPalette.muted} />;
     }
     if (modifier.includes('uturn')) {
       return <RotateCcw size={size} color={color} />;
@@ -92,10 +100,10 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
       {/* TOP GOOGLE MAPS-STYLE NAVIGATION BANNER */}
       <View style={styles.topBannerContainer}>
         {/* Off-Route Alert Bar if user deviated */}
-        {sessionState.hasArrived && <Text accessibilityLiveRegion="polite" style={{padding:16,backgroundColor:'#EEEEEE',color:'#111111',fontWeight:'700'}}>You have reached the route destination.</Text>}
+        {sessionState.hasArrived && <Text accessibilityLiveRegion="polite" style={{padding:16,backgroundColor:designPalette.raised,color:designPalette.text,fontWeight:'700'}}>You have reached the route destination.</Text>}
         {sessionState.isOffRoute && (
           <View style={styles.offRouteBanner}>
-            <AlertTriangle size={18} color="#ffffff" />
+            <AlertTriangle size={18} color={designPalette.onAccent} />
             <Text style={styles.offRouteText} numberOfLines={2}>GPS is {formatDistance(sessionState.distanceFromRouteMeters??0)} from the route. Return to the highlighted line or reroute.</Text>
             {onRecalculateRoute && (
               <TouchableOpacity
@@ -103,7 +111,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
                 style={styles.rerouteBtn}
                 activeOpacity={0.8}
               >
-                <RefreshCw size={14} color="#ffffff" />
+                <RefreshCw size={14} color={designPalette.onAccent} />
                 <Text style={styles.rerouteBtnText}>Reroute</Text>
               </TouchableOpacity>
             )}
@@ -148,12 +156,12 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
           activeOpacity={0.8}
           accessibilityLabel="Recenter map on your GPS location"
         >
-          <Locate size={22} color={colors.primary} />
+          <Locate size={22} color={designPalette.accent} />
         </TouchableOpacity>
       </View>
 
       {/* BOTTOM TRIP PROGRESS DOCK */}
-      <View style={styles.bottomDockContainer}>
+      <View style={[styles.bottomDockContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <View style={styles.bottomDockCard}>
           <View style={styles.tripStatsRow}>
             {/* Remaining Duration */}
@@ -188,12 +196,12 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
           <View style={styles.dockActionsRow}>
             {activeRest ? (
               <TouchableOpacity style={styles.restActiveBtn} onPress={() => void onEndRest?.()} activeOpacity={0.8} accessibilityLabel="Resume trek and end current rest">
-                <Play size={19} color="#111111" />
+                <Play size={19} color={designPalette.text} />
                 <Text style={styles.restActiveText}>Resume · {restMinutesRemaining} min left</Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity style={styles.restBtn} onPress={() => setRestModalVisible(true)} activeOpacity={0.8} accessibilityLabel="Add a resting place and duration">
-                <Coffee size={19} color="#111111" />
+                <Coffee size={19} color={designPalette.text} />
                 <Text style={styles.restBtnText}>Add Rest</Text>
               </TouchableOpacity>
             )}
@@ -202,7 +210,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
               onPress={onEndNavigation}
               activeOpacity={0.8}
             >
-              <XCircle size={20} color="#ffffff" />
+              <XCircle size={20} color={designPalette.onAccent} />
               <Text style={styles.endNavBtnText}>End Navigation</Text>
             </TouchableOpacity>
           </View>
@@ -214,7 +222,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
       </View>
 
       <Modal visible={restModalVisible} transparent animationType="fade" onRequestClose={() => setRestModalVisible(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalBackdrop}>
           <View style={styles.restModalCard}>
             <Text style={styles.restModalTitle}>Add resting place</Text>
             <Text style={styles.restModalCopy}>Your current GPS position will be saved. Stationary warnings pause and the ETA extends by the selected time.</Text>
@@ -222,7 +230,7 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
               value={restLabel}
               onChangeText={setRestLabel}
               placeholder="Rest name (optional)"
-              placeholderTextColor="#9A9A9A"
+              placeholderTextColor={designPalette.muted}
               style={styles.restInput}
               maxLength={40}
             />
@@ -236,16 +244,16 @@ export const NavigationHUD: React.FC<NavigationHUDProps> = ({
             </View>
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.cancelRestBtn} onPress={() => setRestModalVisible(false)}><Text style={styles.cancelRestText}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.confirmRestBtn} onPress={async () => { await onAddRest?.(restDuration, restLabel); setRestModalVisible(false); setRestLabel(''); }}><Coffee size={18} color="#fff" /><Text style={styles.confirmRestText}>Start Rest</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.confirmRestBtn} onPress={async () => { await onAddRest?.(restDuration, restLabel); setRestModalVisible(false); setRestLabel(''); }}><Coffee size={18} color={designPalette.onAccent} /><Text style={styles.confirmRestText}>Start Rest</Text></TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   hudOverlay: {
     ...StyleSheet.absoluteFill,
     justifyContent: 'space-between',
@@ -271,7 +279,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   offRouteText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontSize: 12,
     fontWeight: '700',
     flex: 1,
@@ -286,13 +294,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rerouteBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
+    color: designPalette.onAccent,
+    fontSize: ui.type.caption,
     fontWeight: '700',
   },
   maneuverCard: {
     flexDirection: 'row',
-    backgroundColor: '#173B30',
+    backgroundColor: designPalette.accent,
     borderRadius: 12,
     padding: 14,
     alignItems: 'center',
@@ -302,14 +310,14 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 8,
     borderWidth: 1,
-    borderColor: '#245A41',
+    borderColor: '#4F6684',
     gap: 14,
   },
   maneuverIconBox: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#245A41',
+    backgroundColor: '#4F6684',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -317,14 +325,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   distanceToTurn: {
-    color: '#F0F3EC',
+    color: '#ECEFF3',
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,
     marginBottom: 2,
   },
   instructionText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontSize: 17,
     fontWeight: '700',
     lineHeight: 22,
@@ -332,7 +340,7 @@ const styles = StyleSheet.create({
   nextPreviewBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#103126',
+    backgroundColor: designPalette.accent,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -344,8 +352,8 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   nextPreviewLabel: {
-    color: '#9A9A9A',
-    fontSize: 10,
+    color: designPalette.muted,
+    fontSize: ui.type.caption,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -369,7 +377,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
@@ -378,14 +386,14 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 6,
     borderWidth: 1,
-    borderColor: '#E2E2E2',
+    borderColor: designPalette.border,
   },
   bottomDockContainer: {
     paddingHorizontal: 12,
     paddingBottom: 12,
   },
   bottomDockCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -395,7 +403,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 8,
     borderWidth: 1,
-    borderColor: '#E2E2E2',
+    borderColor: designPalette.border,
     gap: 12,
   },
   tripStatsRow: {
@@ -410,19 +418,19 @@ const styles = StyleSheet.create({
   statLargeGreen: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#111111',
+    color: designPalette.text,
   },
   statLargeNavy: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#171717',
+    color: designPalette.text,
   },
   statUnit: {
     fontSize: 14,
     fontWeight: '700',
   },
   statSub: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     color: colors.textSecondary,
     fontWeight: '600',
     marginTop: 2,
@@ -443,43 +451,43 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#dddddd',
-    backgroundColor: '#F4F4F4',
+    backgroundColor: designPalette.raised,
     paddingVertical: 12,
     borderRadius: 10,
     gap: 6,
   },
-  restBtnText: { color: '#111111', fontSize: 14, fontWeight: '700' },
+  restBtnText: { color: designPalette.text, fontSize: 14, fontWeight: '700' },
   restActiveBtn: {
     flex: 1.15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EEEEEE',
+    backgroundColor: designPalette.raised,
     borderWidth: 1,
     borderColor: '#aaaaaa',
     paddingVertical: 12,
     borderRadius: 10,
     gap: 6,
   },
-  restActiveText: { color: '#111111', fontSize: 13, fontWeight: '700' },
+  restActiveText: { color: designPalette.text, fontSize: 13, fontWeight: '700' },
   safetyStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
-  safetyStatusText: { flexShrink: 1, color: '#6B6B6B', fontSize: 10, fontWeight: '600', textAlign: 'center' },
+  safetyStatusText: { flexShrink: 1, color: designPalette.muted, fontSize: ui.type.caption, fontWeight: '600', textAlign: 'center' },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,23,42,0.58)', padding: 12 },
-  restModalCard: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 14, marginBottom: 8 },
-  restModalTitle: { fontSize: 21, fontWeight: '700', color: '#171717' },
-  restModalCopy: { fontSize: 13, lineHeight: 19, color: '#5A5A5A' },
-  restInput: { borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: '#171717', fontSize: 15 },
-  durationLabel: { color: '#6B6B6B', fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
+  restModalCard: { backgroundColor: designPalette.surface, borderRadius: 20, padding: 20, gap: 14, marginBottom: 8 },
+  restModalTitle: { fontSize: 21, fontWeight: '700', color: designPalette.text },
+  restModalCopy: { fontSize: 13, lineHeight: 19, color: designPalette.muted },
+  restInput: { borderWidth: 1, borderColor: designPalette.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: designPalette.text, fontSize: 15 },
+  durationLabel: { color: designPalette.muted, fontSize: ui.type.caption, fontWeight: '700', letterSpacing: 0.8 },
   durationRow: { flexDirection: 'row', gap: 7 },
-  durationChoice: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 9, paddingVertical: 10, backgroundColor: '#F7F7F7' },
-  durationChoiceActive: { borderColor: '#173B30', backgroundColor: '#F0F3EC' },
-  durationChoiceText: { color: '#5A5A5A', fontSize: 12, fontWeight: '700' },
-  durationChoiceTextActive: { color: '#103126', fontWeight: '700' },
+  durationChoice: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: designPalette.border, borderRadius: 9, paddingVertical: 10, backgroundColor: designPalette.raised },
+  durationChoiceActive: { borderColor: designPalette.accent, backgroundColor: designPalette.raised },
+  durationChoiceText: { color: designPalette.muted, fontSize: 12, fontWeight: '700' },
+  durationChoiceTextActive: { color: designPalette.text, fontWeight: '700' },
   modalActions: { flexDirection: 'row', gap: 10 },
-  cancelRestBtn: { flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 10, backgroundColor: '#F0F0F0' },
-  cancelRestText: { color: '#404040', fontWeight: '700' },
-  confirmRestBtn: { flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 13, borderRadius: 10, backgroundColor: '#173B30' },
-  confirmRestText: { color: '#fff', fontWeight: '700' },
+  cancelRestBtn: { flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 10, backgroundColor: designPalette.raised },
+  cancelRestText: { color: designPalette.muted, fontWeight: '700' },
+  confirmRestBtn: { flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 13, borderRadius: 10, backgroundColor: designPalette.accent },
+  confirmRestText: { color: designPalette.onAccent, fontWeight: '700' },
   endNavBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -491,7 +499,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   endNavBtnText: {
-    color: '#ffffff',
+    color: designPalette.onAccent,
     fontSize: 15,
     fontWeight: '700',
   },

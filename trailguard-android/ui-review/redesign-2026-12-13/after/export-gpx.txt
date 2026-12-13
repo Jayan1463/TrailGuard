@@ -1,0 +1,8 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "App: com.mrithyunjayanm.trailguard\nApplication \"TRAILGUARD\" @(197,426) 393x852\n  Button \"Close route export\" @(339,220) 44x44\n  StaticText \"GPX Route Export\" @(101,220) 138x19\n    StaticText \"GPX Route Export\" @(101,220) 138x19\n  StaticText \"<?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\"?> <gpx version=\\\"1.1\\\" creator=\\\"TRAILGUARD Tr…\" @(197,5232) 305x9936\n    StaticText \"<?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\"?> <gpx version=\\\"1.1\\\" creator=\\\"TRAILGUARD Tr…\" @(197,5232) 305x9936\n  Other \"Vertical scroll bar, 29 pages\" value=\"0%\" @(343,427) 30x350\n  Other \"Horizontal scroll bar, 1 page\" value=\"0%\" @(197,584) 329x30\n  Other \"Vertical scroll bar, 29 pages\" value=\"0%\" @(343,427) 30x350\n  Other \"Horizontal scroll bar, 1 page\" value=\"0%\" @(197,584) 329x30\n  Other \"Share / Copy\" @(197,634) 329x40"
+    }
+  ]
+}

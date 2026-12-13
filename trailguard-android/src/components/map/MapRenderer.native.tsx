@@ -25,6 +25,7 @@ export interface MapRendererProps {
   userLocation: LatLngPoint | null;
   focusCoordinates?: LatLngPoint[];
   controlsBottom?: number;
+  controlsVisible?: boolean;
   onMapPress?: (coord: LatLngPoint) => void;
   onPinADragEnd?: (coord: LatLngPoint) => void;
   onPinBDragEnd?: (coord: LatLngPoint) => void;
@@ -49,6 +50,7 @@ export const MapRenderer = forwardRef<MapRendererRef, MapRendererProps>(
       userLocation,
       focusCoordinates,
       controlsBottom,
+      controlsVisible = true,
       onMapPress, onPinADragEnd, onPinBDragEnd,
       initialRegion,
     },
@@ -86,6 +88,7 @@ export const MapRenderer = forwardRef<MapRendererRef, MapRendererProps>(
           userLocation={userLocation}
           focusCoordinates={focusCoordinates}
           controlsBottom={controlsBottom}
+          controlsVisible={controlsVisible}
           onMapPress={onMapPress}
           onPinADragEnd={onPinADragEnd}
           onPinBDragEnd={onPinBDragEnd}

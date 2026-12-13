@@ -1,0 +1,8 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "App: com.mrithyunjayanm.trailguard\nApplication \"TRAILGUARD\" @(197,426) 393x852\n  StaticText \"EMERGENCY DISPATCH\" @(211,297) 229x14\n    StaticText \"EMERGENCY DISPATCH\" @(211,297) 229x14\n  StaticText \"SOS Emergency Alert\" @(211,315) 229x20\n    StaticText \"SOS Emergency Alert\" @(211,315) 229x20\n  StaticText \"Will be implemented later\" @(140,359) 154x14\n    StaticText \"Will be implemented later\" @(140,359) 154x14\n  StaticText \"One-tap SOS distress broadcaster formatted with real GPS coordinates, heading, a…\" @(197,413) 313x57\n    StaticText \"One-tap SOS distress broadcaster formatted with real GPS coordinates, heading, a…\" @(197,413) 313x57\n  StaticText \"This feature is scheduled for a future release. No mock alerts or simulations ar…\" @(209,479) 269x32\n    StaticText \"This feature is scheduled for a future release. No mock alerts or simulations ar…\" @(209,479) 269x32\n  Other \"Understood\" @(197,546) 313x41"
+    }
+  ]
+}

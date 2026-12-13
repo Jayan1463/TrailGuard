@@ -1,3 +1,6 @@
+import { ui } from '../../theme/ui';
+import type { ExpeditionPalette } from '../../theme/expedition';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 import React from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import { CheckCircle2, Cpu, Zap, Activity } from 'lucide-react-native';
@@ -13,6 +16,9 @@ export const AlgorithmComparisonCard: React.FC<AlgorithmComparisonCardProps> = (
   astarResult,
   dijkstraResult,
 }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   if (!astarResult || !dijkstraResult) return null;
 
   const costMatch =
@@ -33,7 +39,7 @@ export const AlgorithmComparisonCard: React.FC<AlgorithmComparisonCardProps> = (
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Cpu size={18} color={colors.primary} />
+        <Cpu size={18} color={designPalette.accent} />
         <Text style={styles.title}>Algorithm Performance & Verification</Text>
       </View>
 
@@ -107,7 +113,7 @@ export const AlgorithmComparisonCard: React.FC<AlgorithmComparisonCardProps> = (
         </View>
 
         <View style={styles.infoRow}>
-          <Zap size={15} color="#555555" />
+          <Zap size={15} color={designPalette.muted} />
           <Text style={styles.infoText}>
             A* pruned search space using the admissible Haversine heuristic (
             {nodeSavings}% fewer nodes expanded in this topology).
@@ -118,14 +124,14 @@ export const AlgorithmComparisonCard: React.FC<AlgorithmComparisonCardProps> = (
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 14,
     marginVertical: 10,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: designPalette.border,
   },
   header: {
     flexDirection: 'row',
@@ -136,33 +142,33 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   subtitle: {
-    fontSize: 11,
-    color: colors.text.secondary,
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     marginBottom: 10,
     lineHeight: 15,
   },
   table: {
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: designPalette.border,
     overflow: 'hidden',
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
   },
   tableHeaderRow: {
     flexDirection: 'row',
-    backgroundColor: '#F0F0F0',
+    backgroundColor: designPalette.raised,
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: designPalette.border,
   },
   colHeader: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: colors.text.secondary,
+    color: designPalette.muted,
     letterSpacing: 0.5,
   },
   tableRow: {
@@ -170,7 +176,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    borderBottomColor: designPalette.border,
     alignItems: 'center',
   },
   lastRow: {
@@ -186,19 +192,19 @@ const styles = StyleSheet.create({
   cellMetric: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.text.primary,
+    color: designPalette.text,
   },
   cellVal: {
     fontSize: 12,
-    color: colors.text.secondary,
+    color: designPalette.muted,
   },
   highlightVal: {
     fontWeight: '700',
-    color: colors.primary,
+    color: designPalette.accent,
   },
   verificationBox: {
     marginTop: 10,
-    backgroundColor: '#F7F7F7',
+    backgroundColor: designPalette.raised,
     borderRadius: 8,
     padding: 10,
     gap: 8,
@@ -209,9 +215,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   verificationText: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     fontWeight: '600',
-    color: '#292929',
+    color: designPalette.text,
     flex: 1,
     lineHeight: 15,
   },
@@ -221,8 +227,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   infoText: {
-    fontSize: 11,
-    color: '#5A5A5A',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     flex: 1,
     lineHeight: 15,
   },

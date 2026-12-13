@@ -1,3 +1,6 @@
+import { ui } from '../../theme/ui';
+import type { ExpeditionPalette } from '../../theme/expedition';
+import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 /**
  * TRAILGUARD Android: Terrain Intelligence Card
  *
@@ -21,7 +24,6 @@ import {
   Info,
 } from 'lucide-react-native';
 import { RealRouteResult, TerrainTransportationMode } from '../../types/trail';
-import { colors } from '../../theme/colors';
 
 interface TerrainIntelligenceCardProps {
   route: RealRouteResult;
@@ -32,6 +34,9 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
   route,
   selectedMode = 'trekking',
 }) => {
+ const { palette: designPalette } = useExpeditionTheme();
+ const styles = React.useMemo(() => createStyles(designPalette), [designPalette]);
+
   const surface = route.surfaceBreakdown || {
     trailPercent: 70,
     trackPercent: 20,
@@ -51,7 +56,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
       {/* Header with Dataset Badges */}
       <View style={styles.headerRow}>
         <View style={styles.headerTitleRow}>
-          <Mountain size={16} color={colors.primary} />
+          <Mountain size={16} color={designPalette.accent} />
           <Text style={styles.headerTitle}>Terrain & Surface Intelligence</Text>
         </View>
         <View style={styles.badgeRow}>
@@ -77,7 +82,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
       <View style={styles.surfaceSection}>
         <View style={styles.surfaceHeaderRow}>
           <View style={styles.surfaceTitleRow}>
-            <Layers size={13} color="#5A5A5A" />
+            <Layers size={13} color={designPalette.muted} />
             <Text style={styles.surfaceSectionTitle}>Surface Composition (OSM Measured)</Text>
           </View>
         </View>
@@ -85,7 +90,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
         {/* Multi-segment Colored Bar */}
         <View style={styles.surfaceBar}>
           {surface.trailPercent > 0 && (
-            <View style={[styles.barSegment, { flex: surface.trailPercent, backgroundColor: '#111111' }]} />
+            <View style={[styles.barSegment, { flex: surface.trailPercent, backgroundColor: designPalette.accent }]} />
           )}
           {surface.trackPercent > 0 && (
             <View style={[styles.barSegment, { flex: surface.trackPercent, backgroundColor: '#777777' }]} />
@@ -101,7 +106,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
         {/* Surface Legend */}
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#111111' }]} />
+            <View style={[styles.legendDot, { backgroundColor: designPalette.accent }]} />
             <Text style={styles.legendText}>Trail ({surface.trailPercent}%)</Text>
           </View>
           <View style={styles.legendItem}>
@@ -125,7 +130,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
       <View style={styles.statsGrid}>
         <View style={styles.statCell}>
           <View style={styles.statLabelRow}>
-            <TrendingUp size={11} color="#111111" />
+            <TrendingUp size={11} color={designPalette.text} />
             <Text style={styles.statLabel}>Elev Gain</Text>
           </View>
           <Text style={styles.statVal}>+{route.elevationGainMeters ?? 0} m</Text>
@@ -133,7 +138,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
 
         <View style={styles.statCell}>
           <View style={styles.statLabelRow}>
-            <TrendingDown size={11} color="#444444" />
+            <TrendingDown size={11} color={designPalette.muted} />
             <Text style={styles.statLabel}>Elev Loss</Text>
           </View>
           <Text style={styles.statVal}>-{route.elevationLossMeters ?? 0} m</Text>
@@ -141,7 +146,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
 
         <View style={styles.statCell}>
           <View style={styles.statLabelRow}>
-            <Activity size={11} color="#444444" />
+            <Activity size={11} color={designPalette.muted} />
             <Text style={styles.statLabel}>Avg Slope</Text>
           </View>
           <Text style={styles.statVal}>{route.averageSlopePercent ?? 0}%</Text>
@@ -149,7 +154,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
 
         <View style={styles.statCell}>
           <View style={styles.statLabelRow}>
-            <Mountain size={11} color="#555555" />
+            <Mountain size={11} color={designPalette.muted} />
             <Text style={styles.statLabel}>Peak Pitch</Text>
           </View>
           <Text style={styles.statVal}>{route.maxSlopePercent ?? 0}%</Text>
@@ -160,7 +165,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
       {warnings.length > 0 && (
         <View style={styles.warningsContainer}>
           <View style={styles.warningHeaderRow}>
-            <AlertTriangle size={13} color="#444444" />
+            <AlertTriangle size={13} color={designPalette.muted} />
             <Text style={styles.warningTitle}>Terrain & Access Warnings</Text>
           </View>
           {warnings.map((warn, i) => (
@@ -173,7 +178,7 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
 
       {/* Scientific Data Integrity Note */}
       <View style={styles.dataNoticeRow}>
-        <Info size={11} color="#6B6B6B" style={{ marginTop: 1 }} />
+        <Info size={11} color={designPalette.muted} style={{ marginTop: 1 }} />
         <Text style={styles.dataNoticeText}>
           Distances and access rights derived from verified OpenStreetMap ways; elevations sampled at 30m resolution via Copernicus DEM. Travel times modeled using Naismith/Tobler gradient velocities.
         </Text>
@@ -182,12 +187,12 @@ export const TerrainIntelligenceCard: React.FC<TerrainIntelligenceCardProps> = (
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (designPalette: ExpeditionPalette) => StyleSheet.create({
   cardContainer: {
-    backgroundColor: '#ffffff',
+    backgroundColor: designPalette.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E2E2',
+    borderColor: designPalette.border,
     padding: 12,
     marginTop: 8,
     gap: 10,
@@ -210,33 +215,33 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#171717',
+    color: designPalette.text,
   },
   badgeRow: {
     flexDirection: 'row',
     gap: 4,
   },
   datasetBadge: {
-    backgroundColor: '#F0F0F0',
+    backgroundColor: designPalette.raised,
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: '#E2E2E2',
+    borderColor: designPalette.border,
   },
   datasetBadgeText: {
-    fontSize: 9,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#5A5A5A',
+    color: designPalette.muted,
   },
   difficultyBanner: {
-    backgroundColor: '#F7F7F7',
+    backgroundColor: designPalette.raised,
     borderRadius: 8,
     padding: 9,
     borderWidth: 1,
-    borderColor: '#E2E2E2',
+    borderColor: designPalette.border,
     borderLeftWidth: 3,
-    borderLeftColor: '#111111',
+    borderLeftColor: designPalette.border,
   },
   diffHeaderRow: {
     flexDirection: 'row',
@@ -245,19 +250,19 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   diffLabel: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#6B6B6B',
+    color: designPalette.muted,
     letterSpacing: 0.3,
   },
   diffValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#111111',
+    color: designPalette.text,
   },
   diffExplanation: {
-    fontSize: 11,
-    color: '#404040',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     lineHeight: 15,
   },
   surfaceSection: {
@@ -274,9 +279,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   surfaceSectionTitle: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#404040',
+    color: designPalette.muted,
   },
   surfaceBar: {
     height: 8,
@@ -304,8 +309,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   legendText: {
-    fontSize: 10,
-    color: '#5A5A5A',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     fontWeight: '600',
   },
   statsGrid: {
@@ -315,11 +320,11 @@ const styles = StyleSheet.create({
   },
   statCell: {
     flex: 1,
-    backgroundColor: '#F7F7F7',
+    backgroundColor: designPalette.raised,
     padding: 7,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#F0F0F0',
+    borderColor: designPalette.border,
     alignItems: 'center',
   },
   statLabelRow: {
@@ -329,14 +334,14 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: ui.type.caption,
     fontWeight: '600',
-    color: '#6B6B6B',
+    color: designPalette.muted,
   },
   statVal: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#171717',
+    color: designPalette.text,
   },
   warningsContainer: {
     backgroundColor: '#F6F6F6',
@@ -353,13 +358,13 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   warningTitle: {
-    fontSize: 11,
+    fontSize: ui.type.caption,
     fontWeight: '700',
-    color: '#333333',
+    color: designPalette.text,
   },
   warningText: {
-    fontSize: 11,
-    color: '#222222',
+    fontSize: ui.type.caption,
+    color: designPalette.text,
     lineHeight: 15,
   },
   dataNoticeRow: {
@@ -367,11 +372,11 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingTop: 4,
     borderTopWidth: 1,
-    borderTopColor: '#F0F0F0',
+    borderTopColor: designPalette.border,
   },
   dataNoticeText: {
-    fontSize: 9,
-    color: '#6B6B6B',
+    fontSize: ui.type.caption,
+    color: designPalette.muted,
     flex: 1,
     lineHeight: 13,
   },
