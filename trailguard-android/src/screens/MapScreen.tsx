@@ -14,7 +14,6 @@ import {
   StyleSheet,
   View,
   Alert,
-  StatusBar,
   Keyboard,
   Modal,
   Text,
@@ -22,15 +21,13 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Mountain, X, CheckCircle, Navigation, Compass, ChevronRight } from 'lucide-react-native';
-import { Header } from '../components/common/Header';
+import { Mountain, X, CheckCircle } from 'lucide-react-native';
 import { LocationPermissionBanner } from '../components/common/LocationPermissionBanner';
 import { LocationSearchBar } from '../components/search/LocationSearchBar';
 import { SourceDestinationSelector } from '../components/routing/SourceDestinationSelector';
 import { InteractiveMap } from '../components/map/InteractiveMap';
 import { RouteDetailsSheet } from '../components/routing/RouteDetailsSheet';
 import { NavigationHUD } from '../components/navigation/NavigationHUD';
-import { TerrainProfileCard } from '../components/terrain/TerrainProfileCard';
 import { locationService } from '../services/location/locationService';
 import { geocodingService } from '../services/geocoding/geocodingService';
 import { realRoutingService } from '../services/routing/realRoutingService';
@@ -46,24 +43,26 @@ import {
   TravelMode,
   NavigationSessionState,
   GeocodingResult,
+  TrailSegment,
 } from '../types/trail';
 import { TerrainSettingsPanel } from '../components/terrain/TerrainSettingsPanel';
 import { DEFAULT_TERRAIN_SETTINGS, loadTerrainSettings } from '../services/storage/terrainSettings';
 import { ImportedWorkspace, loadImportedWorkspace } from '../services/import/importStorage';
-import { colors } from '../theme/colors';
 import { tripSafetyMonitor } from '../services/safety/tripSafetyMonitor';
 import { TripSafetySession } from '../services/safety/safetyTypes';
 import { savedRoutesStorage } from '../services/storage/savedRoutesStorage';
 import { useExpeditionTheme } from '../theme/ExpeditionTheme';
 
 interface MapScreenProps {
+  onNavigationChange?: (active: boolean) => void;
   initialRoute?: RealRouteResult | null;
   screenMode?: 'explore' | 'plan';
   terrainRequest?: number;
   onOpenPlan?: () => void;
+  suggestedTrail?: TrailSegment | null;
 }
 
-export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode = 'plan', terrainRequest = 0, onOpenPlan }) => {
+export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode = 'plan', terrainRequest = 0, onOpenPlan, suggestedTrail, onNavigationChange }) => {
   const { palette: p } = useExpeditionTheme();
   const [settings, setSettings] = useState(DEFAULT_TERRAIN_SETTINGS);
   const [workspace, setWorkspace] = useState<ImportedWorkspace>({});
@@ -83,24 +82,27 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
   const [pinBName, setPinBName] = useState<string>(initialRoute?.destinationName || 'Not selected');
 
   // Real Route State
+  const [routeCardHeight, setRouteCardHeight] = useState(0);
   const [realRoute, setRealRoute] = useState<RealRouteResult | null>(initialRoute || null);
+  const [expandedRoute, setExpandedRoute] = useState<RealRouteResult | null>(null);
+  const [expandedDetailsRoute, setExpandedDetailsRoute] = useState<RealRouteResult | null>(null);
+  const detailsExpanded = !!realRoute?.success && expandedDetailsRoute === realRoute;
+  const [plannerManuallyCollapsed, setPlannerManuallyCollapsed] = useState(false);
+  const plannerCollapsed = realRoute?.success ? expandedRoute !== realRoute : plannerManuallyCollapsed;
   const [savedRouteId, setSavedRouteId] = useState<string | null>(null);
   const [travelMode, setTravelMode] = useState<TerrainTransportationMode>(
     (initialRoute?.mode as TerrainTransportationMode) || 'trekking'
   );
   const [isCalculating, setIsCalculating] = useState(false);
-  const [isPlannerCollapsed, setIsPlannerCollapsed] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => {
       setSavedRouteId(null);
-      if (realRoute?.success) setIsPlannerCollapsed(true);
     }, 0);
     return () => clearTimeout(timer);
   }, [realRoute]);
 
   // Map Tap Interaction State ('pinA' | 'pinB' | null)
   const [activeSelectionMode, setActiveSelectionMode] = useState<'pinA' | 'pinB' | null>(null);
-  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
 
   // DEM Terrain Inspector Modal State
   const [isDemModalOpen, setIsDemModalOpen] = useState(false);
@@ -120,7 +122,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     }, 0);
     return () => clearTimeout(timer);
   }, [initialRoute]);
-
   const handleSaveRoute = async () => {
     if (!realRoute) return;
     try {
@@ -138,9 +139,33 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     'granted' | 'denied' | 'undetermined'
   >('undetermined');
   const [isLocatingGPS, setIsLocatingGPS] = useState(false);
+  const [focusedPlace, setFocusedPlace] = useState<LatLngPoint | null>(null);
+  const suggestedTrailBounds = useMemo(() => suggestedTrail?.coordinates?.length ? [
+    { latitude: suggestedTrail.coordinates[0][0], longitude: suggestedTrail.coordinates[0][1] },
+    { latitude: suggestedTrail.coordinates[suggestedTrail.coordinates.length - 1][0], longitude: suggestedTrail.coordinates[suggestedTrail.coordinates.length - 1][1] },
+  ] : undefined, [suggestedTrail]);
+  useEffect(() => {
+    if (!suggestedTrail?.coordinates?.length) return;
+    const timer = setTimeout(() => {
+      const first = suggestedTrail.coordinates[0];
+      const last = suggestedTrail.coordinates[suggestedTrail.coordinates.length - 1];
+      const source = { latitude: first[0], longitude: first[1] };
+      const destination = { latitude: last[0], longitude: last[1] };
+      setPinA(source);
+      setPinB(destination);
+      setPinAName(`${suggestedTrail.name} start`);
+      setPinBName(`${suggestedTrail.name} end`);
+      setTravelMode('trekking');
+      setRealRoute(null);
+      setActiveSelectionMode(null);
+      setFocusedPlace(destination);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [suggestedTrail]);
 
   // Active Google Maps-Style Navigation HUD State
   const [isNavigating, setIsNavigating] = useState(false);
+  useEffect(() => { onNavigationChange?.(isNavigating); }, [isNavigating, onNavigationChange]);
   const [navigationSession, setNavigationSession] = useState<NavigationSessionState | null>(null);
   const [safetySession, setSafetySession] = useState<TripSafetySession | null>(null);
 
@@ -171,9 +196,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       const loc = await locationService.getCurrentPosition();
       if (loc) {
         setUserLocation(loc);
-        if (showFeedback) {
-          showToast(`GPS acquired: ${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}`);
-        }
       }
     } catch (e: any) {
       if (showFeedback) {
@@ -182,11 +204,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     } finally {
       setIsLocatingGPS(false);
     }
-  };
-
-  const showToast = (message: string, durationMs = 3500) => {
-    setStatusFeedback(message);
-    setTimeout(() => setStatusFeedback(null), durationMs);
   };
 
   // Set Current Physical Location for Pin A
@@ -237,13 +254,13 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
 
     if (customName) {
       setPinAName(customName);
-      showToast(`Source set: ${customName}`);
+
     } else {
       const coordsLabel = `${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`;
       setPinAName(`Loading address (${coordsLabel})...`);
       const address = await geocodingService.reverseGeocodePoint(point);
       setPinAName(address);
-      showToast(`Source: ${address}`);
+
     }
   };
 
@@ -255,18 +272,28 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
 
     if (customName) {
       setPinBName(customName);
-      showToast(`Destination set: ${customName}`);
+
     } else {
       const coordsLabel = `${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`;
       setPinBName(`Loading address (${coordsLabel})...`);
       const address = await geocodingService.reverseGeocodePoint(point);
       setPinBName(address);
-      showToast(`Destination: ${address}`);
+
     }
   };
 
   // Map Coordinate Tap Handler
   const handleMapCoordinateSelected = (coord: LatLngPoint) => {
+    if (screenMode === 'explore') {
+      if (!pinA && userLocation) {
+        setPinA(userLocation);
+        setPinAName('Current location');
+      }
+
+      assignPinB(coord);
+      onOpenPlan?.();
+      return;
+    }
     if (activeSelectionMode === 'pinA') {
       assignPinA(coord);
     } else if (activeSelectionMode === 'pinB') {
@@ -291,6 +318,18 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       latitude: result.latitude,
       longitude: result.longitude,
     };
+    setFocusedPlace(point);
+
+    if (screenMode === 'explore') {
+      if (!pinA && userLocation) {
+        setPinA(userLocation);
+        setPinAName('Current location');
+      }
+
+      assignPinB(point, result.name);
+      onOpenPlan?.();
+      return;
+    }
 
     if (activeSelectionMode === 'pinA') {
       assignPinA(point, result.name);
@@ -310,7 +349,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     setPinB(tempCoords);
     setPinBName(tempName);
     setRealRoute(null);
-    showToast('Swapped source and destination.');
+
   };
 
   // Clear Selection
@@ -322,8 +361,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     setRealRoute(null);
     setActiveSelectionMode(null);
     setIsNavigating(false);
-    setIsPlannerCollapsed(false);
-    showToast('Selection cleared.');
+
+
   };
 
   // Core Route Calculation Function
@@ -335,11 +374,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     setIsCalculating(true);
 
     if (settings.routingMode === 'offTrail') {
-      showToast('Building a real elevation cost surface for this terrain...');
+
       try {
         let activeDem=demService,activeEngine=offTrailRoutingEngine;
         if (!activeDem.isPointInCoverage(pinA) || !activeDem.isPointInCoverage(pinB)) {
-          showToast('Downloading a regional 30 m elevation grid…',12_000);
+
           const remoteDataset=await fetchRemoteDemCorridor(pinA,pinB);
           activeDem=new DemService(remoteDataset);activeEngine=new OffTrailRoutingEngine(activeDem);
           setDemService(activeDem);setWorkspace(current=>({...current,dem:remoteDataset,overlays:[]}));
@@ -352,13 +391,13 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         if (!multiResult.success || !multiResult.availableRoutes.length) {
           setRealRoute(null);
           Alert.alert('No Off-Trail Corridor',multiResult.message);
-          showToast(multiResult.message,4500);
+
           return;
         }
         const primary=multiResult.availableRoutes[0];
         setRealRoute(terrainRoutingEngine.toRealRouteResult(primary,multiResult.availableRoutes,pinAName,pinBName,pinA,pinB));
-        setIsPlannerCollapsed(true);
-        showToast(`Off-trail corridor ready: ${primary.totalDistanceKm} km, +${primary.elevationGainMeters}m`);
+
+
       } catch (e:any) {
         setRealRoute(null);
         Alert.alert('Off-Trail Routing Error',e.message||'The terrain grid could not be searched.');
@@ -373,7 +412,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
 
     if (isInsideA && isInsideB) {
       // Primary Route Planning: High-resolution Copernicus DEM + OSM Alpine Trail Network
-      showToast(`Calculating terrain-aware route for ${modeToUse}...`);
+
 
       try {
         const multiResult = terrainRoutingEngine.calculateMultiChoiceRoutes({
@@ -388,7 +427,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         if (!multiResult.success) {
           setRealRoute(null);
           Alert.alert('Terrain Route Notice', multiResult.message);
-          showToast(multiResult.message, 4500);
+
           return;
         }
 
@@ -403,10 +442,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         );
 
         setRealRoute(routeResult);
-        setIsPlannerCollapsed(true);
-        showToast(
-          `Terrain route ready: ${primaryChoice.profileLabel} (${primaryChoice.totalDistanceKm} km, +${primaryChoice.elevationGainMeters}m)`
-        );
+
+
       } catch (e: any) {
         Alert.alert('Routing Error', e.message || 'An unexpected error occurred during terrain pathfinding.');
       } finally {
@@ -414,7 +451,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       }
     } else {
       // Points outside Alpine coverage: Fallback via OSRM with clear user notification
-      showToast('Points outside Alpine DEM study area. Calculating road fallback...');
+
 
       let osrmMode: TravelMode = 'foot';
       if (modeToUse === 'jeep' || modeToUse === 'motorcycle') osrmMode = 'driving';
@@ -436,7 +473,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
             'Outside Terrain Coverage',
             `Selected coordinates are outside the Mont Blanc Alpine terrain study area [45.876°N–45.915°N, 6.795°E–6.875°E].\n\nRoad fallback status: ${result.message}\n\nPlease select endpoints within the Alpine trail coverage or load the Mont Blanc Preset.`
           );
-          showToast(result.message, 4500);
+
           return;
         }
 
@@ -445,10 +482,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         ];
         result.mode = modeToUse;
         setRealRoute(result);
-        setIsPlannerCollapsed(true);
-        showToast(
-          `Road fallback calculated: ${result.totalDistanceKm.toFixed(1)} km (${result.estimatedDurationMinutes} mins)`
-        );
+
+
       } catch (e: any) {
         Alert.alert('Routing Error', e.message || 'An unexpected network error occurred.');
       } finally {
@@ -491,10 +526,9 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       pinA,
       pinB
     );
+    if (expandedDetailsRoute === realRoute) setExpandedDetailsRoute(updatedRoute);
     setRealRoute(updatedRoute);
-    showToast(
-      `Switched to ${selectedChoice.profileLabel}: ${selectedChoice.totalDistanceKm} km (+${selectedChoice.elevationGainMeters}m)`
-    );
+
   };
 
   // Load Mont Blanc Study Area Preset (Les Houches to Les Bossons Alpine Hub)
@@ -507,7 +541,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     setPinBName('Les Bossons Alpine Hub');
     setIsDemModalOpen(false);
     setIsCalculating(true);
-    showToast('Calculating Mont Blanc terrain routes via Copernicus DEM & OSM...');
+
 
     try {
       const multiResult = terrainRoutingEngine.calculateMultiChoiceRoutes({
@@ -530,15 +564,13 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
           endCoord
         );
         setRealRoute(routeResult);
-        setIsPlannerCollapsed(true);
-        showToast(
-          `Mont Blanc routes ready: ${multiResult.availableRoutes.length} options computed!`
-        );
+
+
       } else {
-        showToast('Mont Blanc points selected on map.');
+
       }
     } catch {
-      showToast('Mont Blanc points selected.');
+
     } finally {
       setIsCalculating(false);
     }
@@ -556,7 +588,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       assignPinB(coord, fullName);
     }
     setIsDemModalOpen(false);
-    showToast(`Selected ${fullName}`);
+
   };
 
   // Start Navigation HUD
@@ -577,7 +609,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       const label=startDistance>=1000?`${(startDistance/1000).toFixed(1)} km`:`${Math.round(startDistance)} m`;
       Alert.alert('Move to the Route Start',`Your phone is ${label} from Pin A. Starting here would immediately mark you off-route. Go to the selected start, or use your GPS as the new start and calculate the route again.`,[
         {text:'Cancel',style:'cancel'},
-        {text:'Use GPS as Start',onPress:()=>{void assignPinA(navigationLocation!,'My Location (GPS)');showToast('Start changed to your GPS. Tap Calculate Route to create a route from here.',5000);}},
+        {text:'Use GPS as Start',onPress:()=>{void assignPinA(navigationLocation!,'My Location (GPS)');}},
       ]);return;
     }
 
@@ -593,7 +625,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       initialLocation: navigationLocation,
     }).then(({ warnings }) => {
       if (warnings.length) Alert.alert('Safety Monitoring Limited', warnings.join('\n\n'));
-      else showToast('Trip safety monitoring and nearby BLE relay are active.', 3500);
     }).catch(error => {
       Alert.alert('Safety Monitoring Unavailable', error instanceof Error ? error.message : 'The trip monitor could not start.');
     });
@@ -639,7 +670,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     setIsNavigating(false);
     setNavigationSession(null);
     void tripSafetyMonitor.stop('ended');
-    showToast('Navigation ended.');
+
   };
 
   useEffect(() => {
@@ -655,7 +686,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
     }
     try {
       await tripSafetyMonitor.addRest({ durationMinutes, location: userLocation, label });
-      showToast(`Rest saved for ${durationMinutes} minutes. ETA and safety checks were adjusted.`, 4000);
+
     } catch (error) {
       Alert.alert('Rest Not Added', error instanceof Error ? error.message : 'Unable to add this rest.');
     }
@@ -663,24 +694,25 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
 
   const handleEndRest = async () => {
     await tripSafetyMonitor.endRest();
-    showToast('Rest ended. Movement monitoring resumed.');
+
   };
 
   // Recalculate route when off-route during navigation
   const handleRecalculateNavRoute = async () => {
     if (!userLocation || !pinB) return;
-    showToast('Recalculating route from current position...');
+
 
     if(settings.routingMode==='offTrail'){
       if(!demService.isPointInCoverage(userLocation)||!demService.isPointInCoverage(pinB)){
-        showToast('Off-trail reroute stopped: current position is outside DEM coverage.',4500);return;
+        Alert.alert('Reroute unavailable', 'Your current position is outside terrain coverage.');
+        return;
       }
       const multi=offTrailRoutingEngine.calculateRoute({sourcePoint:userLocation,destinationPoint:pinB,sourceName:'Current Position',destinationName:pinBName,mode:travelMode,profile:settings.profile==='auto'?'balanced':settings.profile,customWeights:settings.weights,maximumSlopePercent:settings.maximumOffTrailSlopePercent});
-      if(!multi.success||!multi.availableRoutes.length){showToast(`Off-trail reroute stopped: ${multi.message}`,4500);return;}
+      if(!multi.success||!multi.availableRoutes.length){Alert.alert('Reroute unavailable', multi.message);return;}
       const rerouted=terrainRoutingEngine.toRealRouteResult(multi.availableRoutes[0],multi.availableRoutes,'Current Position',pinBName,userLocation,pinB);
       setRealRoute(rerouted);setPinA(userLocation);setPinAName('Current Position');
       setNavigationSession(navigationEngine.initializeNavigationSession(rerouted,userLocation));
-      showToast('Off-trail terrain rerouting complete.');return;
+      return;
     }
 
     if (terrainRoutingEngine.isInsideCoverage(userLocation) && terrainRoutingEngine.isInsideCoverage(pinB)) {
@@ -707,7 +739,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         setPinAName('Current Position');
         const newSession = navigationEngine.initializeNavigationSession(rerouted, userLocation);
         setNavigationSession(newSession);
-        showToast('Terrain rerouting complete.');
+
         return;
       }
     }
@@ -731,12 +763,12 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         setPinAName('Current Position');
         const newSession = navigationEngine.initializeNavigationSession(rerouted, userLocation);
         setNavigationSession(newSession);
-        showToast('Rerouting complete.');
+
       } else {
-        showToast('Unable to reroute: ' + rerouted.message);
+        Alert.alert('Reroute unavailable', rerouted.message);
       }
     } catch (e: any) {
-      showToast('Reroute error: ' + (e.message || 'Connection lost'));
+      Alert.alert('Reroute error', e.message || 'Connection lost');
     }
   };
 
@@ -752,60 +784,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: p.background }]} edges={['top']}>
-      
-      {/* Hide standard header during active navigation for full-screen immersive HUD */}
-      {!isNavigating && screenMode === 'plan' && (
-        <>
-          <Header userLocation={userLocation} isLocating={isLocatingGPS} />
-          <LocationPermissionBanner
-            status={permissionStatus}
-            onRequestPermission={handleRequestPermission}
-            onDismiss={() => setPermissionStatus('granted')}
-          />
-        </>
-      )}
-
-      {/* Floating Top Selection Controls */}
-      {!isNavigating && screenMode === 'explore' && (
-        <View style={[styles.exploreHeader, { backgroundColor: p.surface, borderColor: p.border }]}>
-          <View style={{ flex: 1 }}><Text style={[styles.exploreEyebrow, { color: p.accent }]}>TRAILGUARD EXPEDITION</Text><Text style={[styles.exploreTitle, { color: p.text }]}>Explore the terrain</Text><Text style={[styles.exploreStatus, { color: p.muted }]}>{userLocation ? 'GPS position available' : permissionStatus === 'denied' ? 'Location permission needed' : 'Finding your position'}</Text></View>
-          <Compass size={25} color={p.accent} />
-        </View>
-      )}
-      {!isNavigating && screenMode === 'plan' && (
-        <View style={styles.topControlsContainer}>
-          <LocationSearchBar onSelectResult={handleSearchResultSelected} />
-
-          <SourceDestinationSelector
-            pinA={pinA}
-            pinB={pinB}
-            pinAName={pinAName}
-            pinBName={pinBName}
-            travelMode={travelMode}
-            onTravelModeChange={handleTravelModeChange}
-            onStartPickPinA={() => {
-              setIsPlannerCollapsed(false);
-              setActiveSelectionMode('pinA');
-            }}
-            onStartPickPinB={() => {
-              setIsPlannerCollapsed(false);
-              setActiveSelectionMode('pinB');
-            }}
-            onUseCurrentLocationForA={handleUseCurrentLocationForA}
-            onUseCurrentLocationForB={handleUseCurrentLocationForB}
-            onSwapPins={handleSwapPins}
-            onClear={handleClear}
-            onCalculateRoute={handleCalculateRoute}
-            isCalculating={isCalculating}
-            isLocatingGPS={isLocatingGPS}
-            activeSelectionMode={activeSelectionMode}
-            isCollapsed={isPlannerCollapsed}
-            onToggleCollapse={() => setIsPlannerCollapsed(!isPlannerCollapsed)}
-          />
-        </View>
-      )}
-
-      {/* Interactive Map Viewport (Takes full space on Navigation, flex on selection) */}
       <View style={styles.mapContainer}>
         <InteractiveMap
           trailNetwork={activeDataset === alpineDataset ? undefined : activeDataset}
@@ -815,6 +793,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
           pinAName={pinAName}
           pinBName={pinBName}
           userLocation={userLocation}
+          focusedPlace={focusedPlace}
+          focusCoordinates={suggestedTrailBounds}
           activeSelectionMode={activeSelectionMode}
           onMapCoordinateSelected={handleMapCoordinateSelected}
           onPinADragEnd={(coord) => assignPinA(coord)}
@@ -823,9 +803,59 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
           onClearSelection={handleClear}
           onOpenDEM={() => setIsDemModalOpen(true)}
           isLocating={isLocatingGPS}
-          statusFeedback={statusFeedback}
-          showControls={!isNavigating}
+          showControls={!isNavigating && !detailsExpanded}
+          controlsBottom={!isNavigating && screenMode === 'plan' && realRoute?.success ? 122 + routeCardHeight + 12 : 112}
         />
+
+        {!isNavigating && !detailsExpanded && (
+          <View style={styles.topControlsContainer} pointerEvents="box-none">
+            <View style={styles.searchContainer}>
+              <LocationSearchBar
+                onSelectResult={handleSearchResultSelected}
+                placeholder={screenMode === 'explore' ? 'Search places or trails' : 'Search start or destination'}
+              />
+            </View>
+            {screenMode === 'plan' && (
+              <View style={styles.plannerContainer}>
+                <SourceDestinationSelector
+                  profile={settings.profile}
+                  onProfileChange={profile => { setSettings(current => ({ ...current, profile })); setRealRoute(null); if (profile === 'custom') setIsDemModalOpen(true); }}
+                  pinA={pinA}
+                  pinB={pinB}
+                  pinAName={pinAName}
+                  pinBName={pinBName}
+                  travelMode={travelMode}
+                  onTravelModeChange={handleTravelModeChange}
+                  onStartPickPinA={() => {
+
+                    setActiveSelectionMode('pinA');
+                  }}
+                  onStartPickPinB={() => {
+
+                    setActiveSelectionMode('pinB');
+                  }}
+                  onUseCurrentLocationForA={handleUseCurrentLocationForA}
+                  onUseCurrentLocationForB={handleUseCurrentLocationForB}
+                  onSwapPins={handleSwapPins}
+                  onClear={handleClear}
+                  onCalculateRoute={handleCalculateRoute}
+                  isCalculating={isCalculating}
+                  isLocatingGPS={isLocatingGPS}
+                  activeSelectionMode={activeSelectionMode}
+                  collapsed={plannerCollapsed}
+                  onToggleCollapse={() => realRoute?.success ? setExpandedRoute(plannerCollapsed ? realRoute : null) : setPlannerManuallyCollapsed(value => !value)}
+                />
+              </View>
+            )}
+            {screenMode === 'plan' && permissionStatus === 'denied' && (
+              <LocationPermissionBanner
+                status={permissionStatus}
+                onRequestPermission={handleRequestPermission}
+                onDismiss={() => setPermissionStatus('granted')}
+              />
+            )}
+          </View>
+        )}
 
         {/* ACTIVE NAVIGATION HUD OVERLAY (Floats cleanly over the visible map) */}
         {isNavigating && realRoute && navigationSession && (
@@ -840,23 +870,24 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
             onEndRest={handleEndRest}
           />
         )}
-        {!isNavigating && screenMode === 'explore' && <TouchableOpacity testID="open-route-planner" accessibilityRole="button" onPress={onOpenPlan} style={[styles.explorePlanButton, { backgroundColor: p.surface, borderColor: p.border }]}><Text style={[styles.explorePlanText, { color: p.text }]}>Plan a route</Text><ChevronRight color={p.accent} size={20}/></TouchableOpacity>}
-      </View>
 
-      {/* Bottom Sheet for Calculated Route (When not actively navigating) */}
-      {!isNavigating && screenMode === 'plan' && realRoute && realRoute.success && (
-        <RouteDetailsSheet
-          demService={demService}
-          route={realRoute}
-          userLocation={userLocation}
-          onStartNavigation={handleStartNavigation}
-          onSaveRoute={handleSaveRoute}
-          isSaved={savedRouteId !== null}
-          onSelectBenchmark={handleSelectBenchmark}
-          onLoadMontBlancPreset={handleLoadMontBlancPreset}
-          onSelectRouteChoice={handleSelectRouteChoice}
-        />
-      )}
+        {!isNavigating && screenMode === 'plan' && realRoute?.success && (
+          <View style={styles.routeSheetOverlay} onLayout={event => setRouteCardHeight(event.nativeEvent.layout.height)}>
+            <RouteDetailsSheet
+              demService={demService}
+              route={realRoute}
+              userLocation={userLocation}
+              onStartNavigation={handleStartNavigation}
+              onSaveRoute={handleSaveRoute}
+              isSaved={savedRouteId !== null}
+              onSelectBenchmark={handleSelectBenchmark}
+              onLoadMontBlancPreset={handleLoadMontBlancPreset}
+              onSelectRouteChoice={handleSelectRouteChoice}
+              onExpandedChange={expanded => setExpandedDetailsRoute(expanded ? realRoute : null)}
+            />
+          </View>
+        )}
+      </View>
 
       {/* Digital Elevation Model (DEM) Explorer Modal */}
       <Modal
@@ -878,7 +909,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} trailSearchPoint={pinA??userLocation} onSettings={(value) => {setSettings(value);setRealRoute(null);}} onImport={(value,dem,dataset) => {
+              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} trailSearchPoint={pinA??userLocation} onSettings={(value) => {setSettings(value);setRealRoute(null);setIsDemModalOpen(false);}} onImport={(value,dem,dataset) => {
                 handleEndNavigation();setWorkspace(value);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);setRealRoute(null);
                 setPinA(null);setPinB(null);setPinAName('Not selected');setPinBName('Not selected');
               }} />}
@@ -947,24 +978,21 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
 };
 
 const styles = StyleSheet.create({
-  exploreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, margin: 10, marginBottom: 6, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderRadius: 14 },
-  exploreEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
-  exploreTitle: { fontSize: 21, fontWeight: '800', marginTop: 3 },
-  exploreStatus: { fontSize: 12, marginTop: 3 },
-  explorePlanButton: { position: 'absolute', bottom: 18, left: 16, right: 82, borderWidth: 1, borderRadius: 12, minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, elevation: 4 },
-  explorePlanText: { fontSize: 16, fontWeight: '800' },
   safeArea: {
     flex: 1,
     backgroundColor: '#ffffff',
   },
   topControlsContainer: {
-    backgroundColor: 'transparent',
-    paddingHorizontal: 8,
-    paddingTop: 4,
-    paddingBottom: 2,
-    zIndex: 10,
-    gap: 4,
+    position: 'absolute',
+    top: 10,
+    left: 16,
+    right: 16,
+    zIndex: 40,
+    gap: 8,
   },
+  searchContainer: { zIndex: 50 },
+  plannerContainer: { zIndex: 10 },
+  routeSheetOverlay: { position: 'absolute', left: 18, right: 18, bottom: 122, zIndex: 30 },
   mapContainer: {
     flex: 1,
     width: '100%',
@@ -1005,7 +1033,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
   },
   closeBtn: {
@@ -1024,7 +1052,7 @@ const styles = StyleSheet.create({
   },
   datasetInfoTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#111111',
     marginBottom: 4,
   },
@@ -1052,7 +1080,7 @@ const styles = StyleSheet.create({
   montBlancPresetText: {
     color: '#ffffff',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   sectionHeader: {
     fontSize: 12,
@@ -1099,7 +1127,7 @@ const styles = StyleSheet.create({
   },
   elevBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#111111',
   },
   selectPinBtn: {

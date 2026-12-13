@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BackHandler, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Bookmark, Compass, Map, Shield, UserRound } from 'lucide-react-native';
+import { Bookmark, Map, UserRound } from 'lucide-react-native';
 import MapScreen from './src/screens/MapScreen';
 import SavedRoutesScreen from './src/screens/SavedRoutesScreen';
 import SafetyFeaturesScreen from './src/screens/SafetyFeaturesScreen';
@@ -12,16 +12,17 @@ import { initializeNotificationResponseHandling } from './src/services/safety/no
 import { initializeTripSafetyServices } from './src/services/safety/tripSafetyMonitor';
 import { installCeraph } from '@ceraph/react-native-mcp/shim';
 
-type Tab = 'explore' | 'plan' | 'routes' | 'safety' | 'profile';
+type Tab = 'plan' | 'routes' | 'safety' | 'profile';
 
 function TrailGuardApp() {
   const { palette: p, isDark } = useExpeditionTheme();
-  const [activeTab, setActiveTab] = useState<Tab>('explore');
+  const [activeTab, setActiveTab] = useState<Tab>('plan');
   const [loadedRoute, setLoadedRoute] = useState<RealRouteResult | null>(null);
   const [terrainRequest, setTerrainRequest] = useState(0);
+  const [isNavigating, setIsNavigating] = useState(false);
   useEffect(() => { installCeraph({ readTestidConfig: () => { if (__DEV__) { try { const _r = require('./.ceraph/testid-config.json'); if (_r && typeof _r === 'object') return _r; } catch {} } return null; }, applyHookRegistry: () => { if (__DEV__) { try { const _r = require('./.ceraph/hooks/_registry'); if (_r && typeof _r === 'object' && 'applyHookRegistry' in _r) { const _f = _r.applyHookRegistry; if (typeof _f === 'function') _f(); } } catch {} } }, applyCeraphMediaRegistries: () => { if (__DEV__) { try { const _r = require('./.ceraph/_media-registries'); if (_r && typeof _r === 'object' && 'applyCeraphMediaRegistries' in _r) { const _f = _r.applyCeraphMediaRegistries; if (typeof _f === 'function') _f(); } } catch {} } } }); }, []);
   useEffect(() => { const a = initializeNotificationResponseHandling(); const b = initializeTripSafetyServices(); return () => { a(); b(); }; }, []);
-  useEffect(() => { const listener = BackHandler.addEventListener('hardwareBackPress', () => { if (activeTab === 'explore') return false; setActiveTab('explore'); return true; }); return () => listener.remove(); }, [activeTab]);
+  useEffect(() => { const listener = BackHandler.addEventListener('hardwareBackPress', () => { if (activeTab === 'plan') return false; setActiveTab(activeTab === 'safety' ? 'profile' : 'plan'); return true; }); return () => listener.remove(); }, [activeTab]);
 
   const openSavedRoute = (saved: SavedRoute) => {
     const first = saved.routeCoordinates[0], last = saved.routeCoordinates[saved.routeCoordinates.length - 1];
@@ -31,26 +32,25 @@ function TrailGuardApp() {
     setActiveTab('plan');
   };
   const tabs = [
-    { key: 'explore' as const, label: 'Explore', Icon: Compass },
     { key: 'plan' as const, label: 'Plan', Icon: Map },
     { key: 'routes' as const, label: 'Routes', Icon: Bookmark },
-    { key: 'safety' as const, label: 'Safety', Icon: Shield },
     { key: 'profile' as const, label: 'Profile', Icon: UserRound },
   ];
   return <View style={[styles.root, { backgroundColor: p.background }]}>
     <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
     <View style={styles.content}>
-      <View style={[styles.screen, { display: activeTab === 'explore' || activeTab === 'plan' ? 'flex' : 'none' }]}>
-        <MapScreen initialRoute={loadedRoute} screenMode={activeTab === 'explore' ? 'explore' : 'plan'} terrainRequest={terrainRequest} onOpenPlan={() => setActiveTab('plan')} />
+      <View style={[styles.screen, { display: activeTab === 'plan' ? 'flex' : 'none' }]}>
+        <MapScreen initialRoute={loadedRoute} screenMode="plan" terrainRequest={terrainRequest} onNavigationChange={setIsNavigating} />
       </View>
       {activeTab === 'routes' && <SavedRoutesScreen onLoadRouteInPlanner={openSavedRoute} />}
-      {activeTab === 'safety' && <SafetyFeaturesScreen />}
-      {activeTab === 'profile' && <ProfileScreen onOpenTerrain={() => { setTerrainRequest(value => value + 1); setActiveTab('plan'); }} />}
+      {activeTab === 'safety' && <SafetyFeaturesScreen onBack={() => setActiveTab('profile')} />}
+      {activeTab === 'profile' && <ProfileScreen onOpenSafety={() => setActiveTab('safety')} onOpenTerrain={() => { setTerrainRequest(value => value + 1); setActiveTab('plan'); }} />}
     </View>
-    <SafeAreaView edges={['bottom']} style={[styles.navWrap, { backgroundColor: p.surface, borderTopColor: p.border }]}>
-      <View style={styles.nav}>{tabs.map(({ key, label, Icon }) => { const selected = activeTab === key; return <TouchableOpacity key={key} testID={`tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={label} onPress={() => setActiveTab(key)} style={styles.tab} activeOpacity={0.75}><Icon size={21} strokeWidth={selected ? 2.4 : 2} color={selected ? p.accent : p.muted}/><Text style={[styles.label, { color: selected ? p.accent : p.muted, fontWeight: selected ? '800' : '600' }]} numberOfLines={1}>{label}</Text></TouchableOpacity>; })}</View>
-    </SafeAreaView>
+    {!(activeTab === 'plan' && isNavigating) && <SafeAreaView edges={['bottom']} pointerEvents="box-none" style={styles.navWrap}>
+      <View style={[styles.nav, { backgroundColor: p.surface, borderColor: p.border }]}>{tabs.map(({ key, label, Icon }) => { const selected = activeTab === key || (activeTab === 'safety' && key === 'profile'); return <TouchableOpacity key={key} testID={`tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={label} onPress={() => setActiveTab(key)} style={styles.tab} activeOpacity={0.75}><View style={[styles.tabIcon, selected && { backgroundColor: isDark ? '#FFFFFF' : '#171717' }]}><Icon size={20} strokeWidth={selected ? 2.3 : 1.9} color={selected ? (isDark ? '#171717' : '#FFFFFF') : p.muted}/></View><Text style={[styles.label, { color: selected ? p.text : p.muted, fontWeight: selected ? '700' : '600' }]} numberOfLines={1}>{label}</Text></TouchableOpacity>; })}</View>
+    </SafeAreaView>}
   </View>;
 }
-export default function App() { return <SafeAreaProvider><ExpeditionThemeProvider><TrailGuardApp /></ExpeditionThemeProvider></SafeAreaProvider>; }
-const styles = StyleSheet.create({ root: { flex: 1 }, content: { flex: 1 }, screen: { flex: 1 }, navWrap: { borderTopWidth: 1 }, nav: { height: 58, flexDirection: 'row', alignItems: 'center' }, tab: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3 }, label: { fontSize: 10 } });
+export default function App() {
+  useEffect(() => { installCeraph({ readTestidConfig: () => { if (__DEV__) { try { const _r = require("./.ceraph/testid-config.json"); if (_r && typeof _r === "object") return _r; } catch {} } return null; }, applyHookRegistry: () => { if (__DEV__) { try { const _r = require("./.ceraph/hooks/_registry"); if (_r && typeof _r === "object" && "applyHookRegistry" in _r) { const _f = _r.applyHookRegistry; if (typeof _f === "function") _f(); } } catch {} } }, applyCeraphMediaRegistries: () => { if (__DEV__) { try { const _r = require("./.ceraph/_media-registries"); if (_r && typeof _r === "object" && "applyCeraphMediaRegistries" in _r) { const _f = _r.applyCeraphMediaRegistries; if (typeof _f === "function") _f(); } } catch {} } } }); }, []); return <SafeAreaProvider><ExpeditionThemeProvider><TrailGuardApp /></ExpeditionThemeProvider></SafeAreaProvider>; }
+const styles = StyleSheet.create({ root: { flex: 1 }, content: { flex: 1 }, screen: { flex: 1 }, navWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 100, paddingHorizontal: 18, paddingBottom: 8 }, nav: { height: 68, flexDirection: 'row', alignItems: 'center', borderRadius: 24, borderWidth: 1, paddingHorizontal: 7, shadowColor: '#000000', shadowOpacity: 0.13, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 12 }, tab: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3 }, tabIcon: { width: 31, height: 31, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }, label: { fontSize: 10 } });

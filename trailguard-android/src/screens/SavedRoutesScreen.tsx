@@ -282,8 +282,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '700',
     color: colors.text.primary,
   },
   headerSubtitle: {
@@ -293,6 +293,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 14,
+    paddingBottom: 120,
     gap: 12,
   },
   routeCard: {
@@ -452,7 +453,6 @@ const styles = StyleSheet.create({
     maxHeight: 350,
   },
   codeText: {
-    fontFamily: 'monospace',
     fontSize: 11,
     color: '#9A9A9A',
     lineHeight: 16,

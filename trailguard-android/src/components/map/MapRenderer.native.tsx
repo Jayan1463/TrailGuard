@@ -23,6 +23,8 @@ export interface MapRendererProps {
   pinAName?: string;
   pinBName?: string;
   userLocation: LatLngPoint | null;
+  focusCoordinates?: LatLngPoint[];
+  controlsBottom?: number;
   onMapPress?: (coord: LatLngPoint) => void;
   onPinADragEnd?: (coord: LatLngPoint) => void;
   onPinBDragEnd?: (coord: LatLngPoint) => void;
@@ -45,6 +47,8 @@ export const MapRenderer = forwardRef<MapRendererRef, MapRendererProps>(
       pinAName = 'Source (A)',
       pinBName = 'Destination (B)',
       userLocation,
+      focusCoordinates,
+      controlsBottom,
       onMapPress, onPinADragEnd, onPinBDragEnd,
       initialRegion,
     },
@@ -80,6 +84,8 @@ export const MapRenderer = forwardRef<MapRendererRef, MapRendererProps>(
           pinAName={pinAName}
           pinBName={pinBName}
           userLocation={userLocation}
+          focusCoordinates={focusCoordinates}
+          controlsBottom={controlsBottom}
           onMapPress={onMapPress}
           onPinADragEnd={onPinADragEnd}
           onPinBDragEnd={onPinBDragEnd}

@@ -19,6 +19,8 @@ export interface MapRendererProps {
   pinAName?: string;
   pinBName?: string;
   userLocation: LatLngPoint | null;
+  focusCoordinates?: LatLngPoint[];
+  controlsBottom?: number;
   onMapPress?: (coord: LatLngPoint) => void;
   onPinADragEnd?: (coord: LatLngPoint) => void;
   onPinBDragEnd?: (coord: LatLngPoint) => void;
@@ -124,7 +126,7 @@ const styles = StyleSheet.create({
   webTitle: {
     color: '#ffffff',
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     marginBottom: 6,
     textAlign: 'center',
   },

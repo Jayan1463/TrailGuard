@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
   },
   demBadge: {
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   },
   demBadgeText: {
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#111111',
     letterSpacing: 0.3,
   },
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
   },
   metricVal: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
   },
   boundaryNoticeCard: {

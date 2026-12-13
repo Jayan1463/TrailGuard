@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "react-native-mcp": {
+      "command": "node",
+      "args": [
+        "trailguard-android/node_modules/@ceraph/react-native-mcp/dist/cli.js"
+      ],
+      "env": {
+        "CERAPH_CLIENT_PROVIDER": "other",
+        "CERAPH_PROJECT_DIR": "trailguard-android"
+      }
+    }
+  }
+}

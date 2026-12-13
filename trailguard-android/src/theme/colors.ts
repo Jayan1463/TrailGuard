@@ -1,31 +1,28 @@
 /**
  * TRAILGUARD Android: Formal GIS Design System Color Palette
  *
- * Primary: Dark Forest Green
- * Secondary: Navy Blue / Slate
- * Backgrounds: White and Light Gray
+ * Blue map controls, neutral surfaces, and clear status colors.
  */
 
 export const colors = {
-  // Primary Dark Forest Green
-  forest950: '#080808',
-  forest900: '#111111',
-  forest800: '#222222',
-  forest700: '#111111',
-  forest600: '#333333',
-  forest500: '#555555',
-  forest200: '#D8D8D8',
-  forest100: '#EEEEEE',
-  forest50: '#F4F4F4',
+  // Legacy names retained for existing call sites.
+  forest950: '#103126',
+  forest900: '#103126',
+  forest800: '#245A41',
+  forest700: '#173B30',
+  forest600: '#173B30',
+  forest500: '#4F8060',
+  forest200: '#D5E4D6',
+  forest100: '#F0F3EC',
+  forest50: '#F8FAF5',
 
-  // Emerald Accent (Active Route Highlight)
-  emerald600: '#333333',
-  emerald500: '#4A4A4A',
-  emerald400: '#666666',
-  emerald300: '#888888',
-  emerald200: '#B0B0B0',
-  emerald100: '#D8D8D8',
-  emerald50: '#F4F4F4',
+  emerald600: '#188038',
+  emerald500: '#34A853',
+  emerald400: '#5BB974',
+  emerald300: '#81C995',
+  emerald200: '#A8DAB5',
+  emerald100: '#CEEAD6',
+  emerald50: '#E6F4EA',
 
   // Secondary Navy / Slate
   navy950: '#111111',
@@ -41,12 +38,12 @@ export const colors = {
   navy50: '#F7F7F7',
 
   // Status & Alert Colors
-  dangerRed: '#444444',
-  dangerRedLight: '#E9E9E9',
-  warningAmber: '#555555',
-  warningAmberLight: '#E5E5E5',
-  infoBlue: '#444444',
-  infoBlueLight: '#EEEEEE',
+  dangerRed: '#D93025',
+  dangerRedLight: '#FCE8E6',
+  warningAmber: '#B06000',
+  warningAmberLight: '#FEF7E0',
+  infoBlue: '#173B30',
+  infoBlueLight: '#F0F3EC',
 
   // Extended Amber / Crimson
   amber50: '#F6F6F6',
@@ -68,33 +65,33 @@ export const colors = {
   white: '#ffffff',
   black: '#000000',
   cardBg: '#ffffff',
-  screenBg: '#F7F7F7',
-  border: '#E2E2E2',
-  borderDark: '#D0D0D0',
-  textPrimary: '#171717',
-  textSecondary: '#5A5A5A',
-  textMuted: '#6B6B6B',
+  screenBg: '#FBF8F2',
+  border: '#DADCE0',
+  borderDark: '#BDC1C6',
+  textPrimary: '#1D2A23',
+  textSecondary: '#5F6368',
+  textMuted: '#80868B',
   textLight: '#9A9A9A',
 
   // Semantic Design System Aliases
-  primary: '#111111',
-  primaryDark: '#000000',
-  primaryLight: '#525252',
-  secondary: '#333333',
+  primary: '#173B30',
+  primaryDark: '#103126',
+  primaryLight: '#A8D2B7',
+  secondary: '#5F6368',
   surface: '#ffffff',
-  surfaceSubtle: '#F7F7F7',
-  background: '#F0F0F0',
+  surfaceSubtle: '#FBF8F2',
+  background: '#FBF8F2',
 
   text: {
-    primary: '#171717',
-    secondary: '#5A5A5A',
-    muted: '#9A9A9A',
+    primary: '#1D2A23',
+    secondary: '#5F6368',
+    muted: '#80868B',
     inverse: '#ffffff',
   },
 
   pin: {
-    start: '#111111',
-    destination: '#525252',
+    start: '#173B30',
+    destination: '#DA6E3C',
     intermediate: '#777777',
   },
 
@@ -102,7 +99,7 @@ export const colors = {
     open: '#222222',
     closed: '#555555',
     restricted: '#777777',
-    routeActive: '#111111',
+    routeActive: '#173B30',
   },
 };
 

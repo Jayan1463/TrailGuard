@@ -919,10 +919,10 @@ export class TerrainRoutingEngine {
     }
 
     // 3. Profiles to calculate based on transportation mode
-    const profilesToRun: RouteProfileType[] = options.profile ? [options.profile] :
-      mode === 'jeep' || mode === 'motorcycle'
-        ? ['vehicle', 'shortest', 'easiest']
-        : ['balanced', 'easiest', 'shortest'];
+    const profilesToRun: RouteProfileType[] = [...new Set<RouteProfileType>([
+      options.profile ?? (mode === 'jeep' || mode === 'motorcycle' ? 'vehicle' : 'balanced'),
+      'shortest', 'easiest',
+    ])];
 
     const calculatedChoices: TerrainRouteChoice[] = [];
     const seenSegmentKeys = new Set<string>();

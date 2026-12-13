@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.text.primary,
   },
   headerSubtitle: {
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   statusTextOpen: {
     color: '#111111',

@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   pinIndicatorText: {
     color: '#ffffff',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   modalTitle: {
     fontSize: 16,

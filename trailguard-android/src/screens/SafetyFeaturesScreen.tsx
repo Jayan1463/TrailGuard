@@ -38,7 +38,7 @@ import { tripSafetyMonitor } from '../services/safety/tripSafetyMonitor';
 import { TripSafetySession } from '../services/safety/safetyTypes';
 import { useExpeditionTheme } from '../theme/ExpeditionTheme';
 
-export const SafetyFeaturesScreen: React.FC = () => {
+export const SafetyFeaturesScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
   const { palette: p } = useExpeditionTheme();
   const [selectedFeature, setSelectedFeature] = useState<FutureFeatureItem | null>(null);
   const [session, setSession] = useState<TripSafetySession | null>(null);
@@ -78,6 +78,7 @@ export const SafetyFeaturesScreen: React.FC = () => {
 
       {/* Screen Title Banner */}
       <View style={[styles.header, { backgroundColor: p.background, borderBottomColor: p.border }]}>
+        {onBack && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to Profile" onPress={onBack}><Text style={{ color: p.accent, fontSize: 14, fontWeight: '700', marginBottom: 8 }}>‹ Profile</Text></TouchableOpacity>}
         <View style={styles.headerRow}>
           <Shield size={24} color={p.accent} />
           <Text style={[styles.headerTitle, { color: p.text }]}>Safety centre</Text>
@@ -208,7 +209,7 @@ export const SafetyFeaturesScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, marginTop: 12, marginBottom: 2 },
+  sectionTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, marginTop: 12, marginBottom: 2 },
   plannedRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   screenContainer: {
     flex: 1,
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.primaryDark,
     letterSpacing: -0.3,
   },
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 24,
+    paddingBottom: 120,
     gap: 10,
   },
   card: {
@@ -422,7 +423,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.textPrimary,
   },
   closeBtn: {
