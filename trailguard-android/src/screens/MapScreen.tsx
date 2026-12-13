@@ -14,7 +14,6 @@ import {
   StyleSheet,
   View,
   Alert,
-  StatusBar,
   Keyboard,
   Modal,
   Text,
@@ -22,14 +21,13 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Mountain, X, CheckCircle, Navigation } from 'lucide-react-native';
+import { Mountain, X, CheckCircle } from 'lucide-react-native';
 import { LocationPermissionBanner } from '../components/common/LocationPermissionBanner';
 import { LocationSearchBar } from '../components/search/LocationSearchBar';
 import { SourceDestinationSelector } from '../components/routing/SourceDestinationSelector';
 import { InteractiveMap } from '../components/map/InteractiveMap';
 import { RouteDetailsSheet } from '../components/routing/RouteDetailsSheet';
 import { NavigationHUD } from '../components/navigation/NavigationHUD';
-import { TerrainProfileCard } from '../components/terrain/TerrainProfileCard';
 import { locationService } from '../services/location/locationService';
 import { geocodingService } from '../services/geocoding/geocodingService';
 import { realRoutingService } from '../services/routing/realRoutingService';
@@ -50,7 +48,6 @@ import {
 import { TerrainSettingsPanel } from '../components/terrain/TerrainSettingsPanel';
 import { DEFAULT_TERRAIN_SETTINGS, loadTerrainSettings } from '../services/storage/terrainSettings';
 import { ImportedWorkspace, loadImportedWorkspace } from '../services/import/importStorage';
-import { colors } from '../theme/colors';
 import { tripSafetyMonitor } from '../services/safety/tripSafetyMonitor';
 import { TripSafetySession } from '../services/safety/safetyTypes';
 import { savedRoutesStorage } from '../services/storage/savedRoutesStorage';
@@ -85,8 +82,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
   const [pinBName, setPinBName] = useState<string>(initialRoute?.destinationName || 'Not selected');
 
   // Real Route State
+  const [routeCardHeight, setRouteCardHeight] = useState(0);
   const [realRoute, setRealRoute] = useState<RealRouteResult | null>(initialRoute || null);
   const [expandedRoute, setExpandedRoute] = useState<RealRouteResult | null>(null);
+  const [expandedDetailsRoute, setExpandedDetailsRoute] = useState<RealRouteResult | null>(null);
+  const detailsExpanded = !!realRoute?.success && expandedDetailsRoute === realRoute;
   const [plannerManuallyCollapsed, setPlannerManuallyCollapsed] = useState(false);
   const plannerCollapsed = realRoute?.success ? expandedRoute !== realRoute : plannerManuallyCollapsed;
   const [savedRouteId, setSavedRouteId] = useState<string | null>(null);
@@ -526,6 +526,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
       pinA,
       pinB
     );
+    if (expandedDetailsRoute === realRoute) setExpandedDetailsRoute(updatedRoute);
     setRealRoute(updatedRoute);
 
   };
@@ -802,11 +803,11 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
           onClearSelection={handleClear}
           onOpenDEM={() => setIsDemModalOpen(true)}
           isLocating={isLocatingGPS}
-          showControls={!isNavigating}
-          controlsBottom={!isNavigating && screenMode === 'plan' && realRoute?.success ? 325 : 112}
+          showControls={!isNavigating && !detailsExpanded}
+          controlsBottom={!isNavigating && screenMode === 'plan' && realRoute?.success ? 122 + routeCardHeight + 12 : 112}
         />
 
-        {!isNavigating && (
+        {!isNavigating && !detailsExpanded && (
           <View style={styles.topControlsContainer} pointerEvents="box-none">
             <View style={styles.searchContainer}>
               <LocationSearchBar
@@ -817,6 +818,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
             {screenMode === 'plan' && (
               <View style={styles.plannerContainer}>
                 <SourceDestinationSelector
+                  profile={settings.profile}
+                  onProfileChange={profile => { setSettings(current => ({ ...current, profile })); setRealRoute(null); if (profile === 'custom') setIsDemModalOpen(true); }}
                   pinA={pinA}
                   pinB={pinB}
                   pinAName={pinAName}
@@ -869,7 +872,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
         )}
 
         {!isNavigating && screenMode === 'plan' && realRoute?.success && (
-          <View style={styles.routeSheetOverlay}>
+          <View style={styles.routeSheetOverlay} onLayout={event => setRouteCardHeight(event.nativeEvent.layout.height)}>
             <RouteDetailsSheet
               demService={demService}
               route={realRoute}
@@ -880,6 +883,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
               onSelectBenchmark={handleSelectBenchmark}
               onLoadMontBlancPreset={handleLoadMontBlancPreset}
               onSelectRouteChoice={handleSelectRouteChoice}
+              onExpandedChange={expanded => setExpandedDetailsRoute(expanded ? realRoute : null)}
             />
           </View>
         )}
@@ -905,7 +909,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ initialRoute, screenMode =
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} trailSearchPoint={pinA??userLocation} onSettings={(value) => {setSettings(value);setRealRoute(null);}} onImport={(value,dem,dataset) => {
+              {isDemModalOpen && <TerrainSettingsPanel settings={settings} workspace={workspace} trailSearchPoint={pinA??userLocation} onSettings={(value) => {setSettings(value);setRealRoute(null);setIsDemModalOpen(false);}} onImport={(value,dem,dataset) => {
                 handleEndNavigation();setWorkspace(value);setDemService(dem);setActiveDataset(dataset ?? alpineDataset);setRealRoute(null);
                 setPinA(null);setPinB(null);setPinAName('Not selected');setPinBName('Not selected');
               }} />}
@@ -988,7 +992,7 @@ const styles = StyleSheet.create({
   },
   searchContainer: { zIndex: 50 },
   plannerContainer: { zIndex: 10 },
-  routeSheetOverlay: { position: 'absolute', left: 0, right: 0, bottom: 116, zIndex: 30 },
+  routeSheetOverlay: { position: 'absolute', left: 18, right: 18, bottom: 122, zIndex: 30 },
   mapContainer: {
     flex: 1,
     width: '100%',
@@ -1029,7 +1033,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
   },
   closeBtn: {
@@ -1048,7 +1052,7 @@ const styles = StyleSheet.create({
   },
   datasetInfoTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#111111',
     marginBottom: 4,
   },
@@ -1076,7 +1080,7 @@ const styles = StyleSheet.create({
   montBlancPresetText: {
     color: '#ffffff',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   sectionHeader: {
     fontSize: 12,
@@ -1123,7 +1127,7 @@ const styles = StyleSheet.create({
   },
   elevBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#111111',
   },
   selectPinBtn: {

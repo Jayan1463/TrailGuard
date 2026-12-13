@@ -209,7 +209,7 @@ export const SafetyFeaturesScreen: React.FC<{ onBack?: () => void }> = ({ onBack
 };
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, marginTop: 12, marginBottom: 2 },
+  sectionTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, marginTop: 12, marginBottom: 2 },
   plannedRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   screenContainer: {
     flex: 1,
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.primaryDark,
     letterSpacing: -0.3,
   },
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.textPrimary,
   },
   closeBtn: {

@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#404040',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   profileLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
   },
   profileLabelActive: {
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   },
   diffBadgeText: {
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.3,
   },
   slopeText: {

@@ -186,6 +186,22 @@ export class OffTrailRoutingEngine {
   }
 
   public calculateRoute(request: OffTrailRoutingRequest): MultiRoutePlanningResult {
+    const profiles = [...new Set<RouteProfileType>([request.profile ?? 'balanced', 'shortest', 'minimumAscent'])];
+    const primary = this.calculateSingleRoute({ ...request, profile: profiles[0] });
+    if (!primary.success) return primary;
+    const choices = [...primary.availableRoutes];
+    const signatures = new Set(choices.map(choice => choice.segmentIds.join(',')));
+    for (const profile of profiles.slice(1)) {
+      const result = this.calculateSingleRoute({ ...request, profile });
+      for (const choice of result.availableRoutes) {
+        const signature = choice.segmentIds.join(',');
+        if (!signatures.has(signature)) { signatures.add(signature); choices.push(choice); }
+      }
+    }
+    return { ...primary, availableRoutes: choices, message: `Calculated ${choices.length} distinct terrain corridor${choices.length === 1 ? '' : 's'}.` };
+  }
+
+  private calculateSingleRoute(request: OffTrailRoutingRequest): MultiRoutePlanningResult {
     const failure = (status: MultiRoutePlanningResult['status'], message: string): MultiRoutePlanningResult => ({
       success:false,status,message,selectedMode:request.mode,availableRoutes:[],activeRouteIndex:0,
       sourcePoint:request.sourcePoint,destinationPoint:request.destinationPoint,sourceName:request.sourceName,destinationName:request.destinationName,

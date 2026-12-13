@@ -68,7 +68,7 @@ export function nearbyTrailsFromGeoJson(text: string, center: LatLngPoint): Disc
   const seen = new Set<string>();
   for (const feature of document.features) {
     const properties = feature.properties ?? {};
-    if (feature.geometry?.type !== 'LineString' || !Array.isArray(feature.geometry.coordinates) || !isUsableName(properties.name)) continue;
+    if (feature.geometry?.type !== 'LineString' || !Array.isArray(feature.geometry.coordinates)) continue;
     if (properties.access === 'private' || properties.access === 'no' || properties.foot === 'no') continue;
     const coordinates: [number, number][] = [];
     for (const coordinate of feature.geometry.coordinates) {
@@ -90,7 +90,7 @@ export function nearbyTrailsFromGeoJson(text: string, center: LatLngPoint): Disc
     const highway = typeof properties.highway === 'string' ? properties.highway : 'path';
     const segment: TrailSegment = {
       id,
-      name: properties.name.trim(),
+      name: isUsableName(properties.name) ? properties.name.trim() : highway === 'track' ? 'Unnamed mapped track' : 'Unnamed mapped path',
       startNodeId: `${id}-start`,
       endNodeId: `${id}-end`,
       distanceMeters: length,

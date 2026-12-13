@@ -282,7 +282,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   headerTitle: {
-    fontFamily: 'Georgia',
     fontSize: 24,
     fontWeight: '700',
     color: colors.text.primary,
@@ -454,7 +453,6 @@ const styles = StyleSheet.create({
     maxHeight: 350,
   },
   codeText: {
-    fontFamily: 'monospace',
     fontSize: 11,
     color: '#9A9A9A',
     lineHeight: 16,

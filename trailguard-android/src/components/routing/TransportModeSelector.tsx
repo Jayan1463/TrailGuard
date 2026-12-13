@@ -9,11 +9,9 @@
  */
 
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { Footprints, Shield, Bike, Compass } from 'lucide-react-native';
 import { TerrainTransportationMode } from '../../types/trail';
-import { colors } from '../../theme/colors';
-import { useExpeditionTheme } from '../../theme/ExpeditionTheme';
 
 interface TransportModeSelectorProps {
   selectedMode: TerrainTransportationMode;
@@ -30,22 +28,22 @@ interface ModeConfig {
 const MODES: ModeConfig[] = [
   {
     id: 'trekking',
-    label: 'Trekking',
+    label: 'Trek',
     icon: (c) => <Footprints size={15} color={c} />,
   },
   {
     id: 'jeep',
-    label: 'Jeep / 4x4',
+    label: 'Jeep',
     icon: (c) => <Shield size={15} color={c} />,
   },
   {
     id: 'motorcycle',
-    label: 'Motorcycle',
+    label: 'Moto',
     icon: (c) => <Compass size={15} color={c} />,
   },
   {
     id: 'mountainBike',
-    label: 'MTB',
+    label: 'Bike',
     icon: (c) => <Bike size={15} color={c} />,
   },
 ];
@@ -55,18 +53,12 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
   onSelectMode,
   disabled = false,
 }) => {
-  const { palette: p } = useExpeditionTheme();
   return (
     <View style={styles.container}>
-      {/* Horizontal Mode Chips */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
+      <View style={styles.scrollContent}>
         {MODES.map((mode) => {
           const isSelected = selectedMode === mode.id;
-          const activeColor = isSelected ? p.onAccent : p.muted;
+          const activeColor = isSelected ? '#FFFFFF' : '#656B68';
 
           return (
             <TouchableOpacity
@@ -74,14 +66,14 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
               style={[
                 styles.modeChip,
                 isSelected && styles.modeChipSelected,
-                { backgroundColor: isSelected ? p.accent : p.raised, borderColor: isSelected ? p.accent : p.border },
+                { backgroundColor: isSelected ? '#171717' : '#F5F5F3', borderColor: isSelected ? '#171717' : '#E2E2E2' },
                 disabled && styles.disabled,
               ]}
               onPress={() => onSelectMode(mode.id)}
               disabled={disabled}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={`${mode.label} travel mode`}
+              accessibilityLabel={`${mode.id === 'trekking' ? 'Trekking' : mode.id === 'jeep' ? 'Jeep four wheel drive' : mode.id === 'motorcycle' ? 'Motorcycle' : 'Mountain bike'} travel mode`}
               accessibilityState={{ selected: isSelected, disabled }}
             >
               {mode.icon(activeColor)}
@@ -91,39 +83,40 @@ export const TransportModeSelector: React.FC<TransportModeSelectorProps> = ({
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 2,
+    marginVertical: 3,
   },
   scrollContent: {
     flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 1,
+    gap: 5,
   },
   modeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 42,
     gap: 4,
     backgroundColor: '#F0F0F0',
     paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
+    paddingHorizontal: 3,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: '#E2E2E2',
   },
   modeChipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
+    backgroundColor: '#171717',
+    borderColor: '#171717',
   },
   modeLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: '#5A5A5A',
   },

@@ -49,10 +49,10 @@ export function ProfileScreen({ onOpenTerrain, onOpenSafety }: { onOpenTerrain: 
 
 const styles = StyleSheet.create({
   root: { flex: 1 }, content: { padding: expedition.space.lg, paddingBottom: 120 },
-  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4, marginBottom: 8 },
-  title: { fontFamily: 'Georgia', fontSize: 28, fontWeight: '700', letterSpacing: -0.7 },
+  eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, marginBottom: 8 },
+  title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.7 },
   intro: { fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 20 },
-  section: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, marginTop: 20, marginBottom: 10 },
+  section: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, marginTop: 20, marginBottom: 10 },
   card: { borderWidth: 1, borderRadius: expedition.radius.lg, padding: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68 },
   rowBody: { flex: 1 }, rowTitle: { fontSize: 16, fontWeight: '700' },

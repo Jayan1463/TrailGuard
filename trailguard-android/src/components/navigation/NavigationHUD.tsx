@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   distanceToTurn: {
     color: '#F0F3EC',
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.2,
     marginBottom: 2,
   },
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   nextPreviewLabel: {
     color: '#9A9A9A',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   nextPreviewIcon: {
@@ -409,12 +409,12 @@ const styles = StyleSheet.create({
   },
   statLargeGreen: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#111111',
   },
   statLargeNavy: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
   },
   statUnit: {
@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     gap: 6,
   },
-  restBtnText: { color: '#111111', fontSize: 14, fontWeight: '800' },
+  restBtnText: { color: '#111111', fontSize: 14, fontWeight: '700' },
   restActiveBtn: {
     flex: 1.15,
     flexDirection: 'row',
@@ -461,25 +461,25 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     gap: 6,
   },
-  restActiveText: { color: '#111111', fontSize: 13, fontWeight: '800' },
+  restActiveText: { color: '#111111', fontSize: 13, fontWeight: '700' },
   safetyStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   safetyStatusText: { flexShrink: 1, color: '#6B6B6B', fontSize: 10, fontWeight: '600', textAlign: 'center' },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,23,42,0.58)', padding: 12 },
   restModalCard: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 14, marginBottom: 8 },
-  restModalTitle: { fontSize: 21, fontWeight: '900', color: '#171717' },
+  restModalTitle: { fontSize: 21, fontWeight: '700', color: '#171717' },
   restModalCopy: { fontSize: 13, lineHeight: 19, color: '#5A5A5A' },
   restInput: { borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: '#171717', fontSize: 15 },
-  durationLabel: { color: '#6B6B6B', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  durationLabel: { color: '#6B6B6B', fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
   durationRow: { flexDirection: 'row', gap: 7 },
   durationChoice: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 9, paddingVertical: 10, backgroundColor: '#F7F7F7' },
   durationChoiceActive: { borderColor: '#173B30', backgroundColor: '#F0F3EC' },
   durationChoiceText: { color: '#5A5A5A', fontSize: 12, fontWeight: '700' },
-  durationChoiceTextActive: { color: '#103126', fontWeight: '900' },
+  durationChoiceTextActive: { color: '#103126', fontWeight: '700' },
   modalActions: { flexDirection: 'row', gap: 10 },
   cancelRestBtn: { flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 10, backgroundColor: '#F0F0F0' },
-  cancelRestText: { color: '#404040', fontWeight: '800' },
+  cancelRestText: { color: '#404040', fontWeight: '700' },
   confirmRestBtn: { flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 13, borderRadius: 10, backgroundColor: '#173B30' },
-  confirmRestText: { color: '#fff', fontWeight: '900' },
+  confirmRestText: { color: '#fff', fontWeight: '700' },
   endNavBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
   endNavBtnText: {
     color: '#ffffff',
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
   },
 });
 

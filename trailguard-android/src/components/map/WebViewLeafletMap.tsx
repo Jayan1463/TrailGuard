@@ -38,6 +38,7 @@ export interface WebViewLeafletMapProps {
   pinBName?: string;
   userLocation: LatLngPoint | null;
   focusCoordinates?: LatLngPoint[];
+  controlsBottom?: number;
   onPinADragEnd?: (coord: LatLngPoint) => void;
   onPinBDragEnd?: (coord: LatLngPoint) => void;
   onMapPress?: (coord: LatLngPoint) => void;
@@ -62,6 +63,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       pinBName = 'Destination (B)',
       userLocation,
       focusCoordinates,
+      controlsBottom = 112,
       onMapPress, onPinADragEnd, onPinBDragEnd,
       initialCenter,
       initialZoom = 13,
@@ -111,6 +113,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       if (!isMapLoaded) return;
 
       const statePayload = {
+        controlsBottom,
         userLocation: userLocation ? [userLocation.latitude, userLocation.longitude] : null,
         pinA: pinA ? { lat: pinA.latitude, lng: pinA.longitude, name: pinAName } : null,
         pinB: pinB ? { lat: pinB.latitude, lng: pinB.longitude, name: pinBName } : null,
@@ -140,7 +143,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
     // Push updates whenever props change
     useEffect(() => {
       updateMapState();
-    }, [pinA, pinB, pinAName, pinBName, userLocation, realRoute, isMapLoaded]);
+    }, [pinA, pinB, pinAName, pinBName, userLocation, realRoute, isMapLoaded, controlsBottom]);
 
     useEffect(() => {
       if (!isMapLoaded || !focusCoordinates?.length) return;
@@ -227,7 +230,10 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
       font-weight: 600 !important;
       background: rgba(255, 255, 255, 0.95) !important;
       padding: 6px 8px !important;
-      margin-top: 152px !important;
+      margin-top: 0 !important;
+      margin-bottom: 112px;
+      max-height: 240px;
+      overflow-y: auto;
       margin-right: 10px !important;
     }
     .custom-pin {
@@ -336,7 +342,7 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
         layerById[p.id]=tile;(p.overlay?overlayLayers:baseLayers)[p.label]=tile;
         tile.on('tileerror',function(){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({type:'TILE_ERROR'}));});
       });
-      L.control.layers(baseLayers, overlayLayers, { position: 'topright' }).addTo(map);
+      L.control.layers(baseLayers, overlayLayers, { position: 'bottomleft' }).addTo(map);
       var applyingLayers=false;
       window.applyMapLayers=function(selection){applyingLayers=true;
         var selected=layerById[selection.base] ? selection.base : 'osm';
@@ -463,6 +469,9 @@ export const WebViewLeafletMap = forwardRef<WebViewLeafletMapRef, WebViewLeaflet
         alternativePolylines.forEach(function(poly) { map.removeLayer(poly); });
         alternativePolylines = [];
       }
+
+      var layerControl = document.querySelector('.leaflet-control-layers');
+      if (layerControl) layerControl.style.marginBottom = state.controlsBottom + 'px';
 
       if (state.alternativeRoutes && state.alternativeRoutes.length > 0) {
         state.alternativeRoutes.forEach(function(altCoords) {

@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   },
   titleText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
     letterSpacing: 0.3,
   },

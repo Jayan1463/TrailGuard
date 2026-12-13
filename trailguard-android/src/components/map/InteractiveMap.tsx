@@ -91,6 +91,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         pinBName={pinBName}
         userLocation={userLocation}
         focusCoordinates={focusCoordinates}
+        controlsBottom={controlsBottom}
         onMapPress={onMapCoordinateSelected}
         onPinADragEnd={onPinADragEnd}
         onPinBDragEnd={onPinBDragEnd}
@@ -173,7 +174,7 @@ const styles = StyleSheet.create({
   selectionBadgeText: {
     color: '#ffffff',
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   selectionText: {
     color: '#1D2A23',

@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
   },
   badgeRow: {
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   },
   diffValue: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#111111',
   },
   diffExplanation: {
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   },
   statVal: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#171717',
   },
   warningsContainer: {
